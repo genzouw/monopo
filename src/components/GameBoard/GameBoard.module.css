@@ -60,7 +60,7 @@
 }
 .rollingHint {
   font-size: 13px;
-  color: var(--color-text-muted, #888);
+  color: var(--color-text-light);
   text-align: center;
 }
 .subActions {

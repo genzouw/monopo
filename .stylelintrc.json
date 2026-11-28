@@ -1,5 +1,6 @@
 {
   "extends": ["stylelint-config-recommended"],
+  "referenceFiles": ["src/index.css"],
   "rules": {
     "selector-class-pattern": [
       "^[a-z][a-zA-Z0-9]*$",
@@ -7,6 +8,13 @@
         "message": "Expected class selector to be camelCase (CSS Modules convention)"
       }
     ],
-    "rule-empty-line-before": null
+    "rule-empty-line-before": null,
+    "no-unknown-custom-properties": true,
+    "declaration-property-value-disallowed-list": [
+      { "/.+/": ["/var\\(\\s*--[\\w-]+\\s*,/i"] },
+      {
+        "message": "var() に代替値を書かない（未定義のカスタムプロパティを検出できなくなるため）。src/index.css の :root に定義する"
+      }
+    ]
   }
 }
