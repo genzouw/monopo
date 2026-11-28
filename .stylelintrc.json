@@ -11,7 +11,7 @@
     "rule-empty-line-before": null,
     "no-unknown-custom-properties": true,
     "declaration-property-value-disallowed-list": [
-      { "/.+/": ["/var\\(\\s*--[\\w-]+\\s*,/i"] },
+      { "/.+/": ["/var\\(\\s*--[^\\s,)]+\\s*,/i"] },
       {
         "message": "var() に代替値を書かない（未定義のカスタムプロパティを検出できなくなるため）。src/index.css の :root に定義する"
       }
