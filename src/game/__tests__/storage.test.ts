@@ -254,6 +254,8 @@ describe('saveGame / loadGame', () => {
     it.each([
       ['空配列', []],
       ['配列でない', {}],
+      ['1マス不足', BOARD_SPACES.slice(0, -1)],
+      ['1マス超過', [...BOARD_SPACES, BOARD_SPACES[0]]],
     ])('boardが%sならnullを返す', (_, board) => {
       saveWith({ board });
       expect(loadGame()).toBeNull();
