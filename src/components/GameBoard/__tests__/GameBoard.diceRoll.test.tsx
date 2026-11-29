@@ -61,12 +61,14 @@ function mockDice(first: number, second: number) {
   );
 }
 
+/** さいころの演出を最後まで進める */
 function finishRollAnimation() {
   act(() => {
     vi.advanceTimersByTime(ROLL_ANIMATION_MS);
   });
 }
 
+/** 「つぎのひとへ」ボタンを返す。表示されていなければ null */
 function queryEndTurnButton() {
   return screen.queryByRole('button', { name: 'つぎのひとへ →' });
 }
