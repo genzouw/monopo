@@ -299,8 +299,9 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
   // 保険拡張（火災リスクにそなえる）
   const insuranceEnabled = state.features?.insurance === true;
   const [showInsuranceDialog, setShowInsuranceDialog] = useState(false);
+  // 演出中は出さない。案内文が空いたサブアクション領域に重なるため。
   const canSubAction =
-    state.turnPhase === 'endTurn' || state.turnPhase === 'roll';
+    !isRolling && (state.turnPhase === 'endTurn' || state.turnPhase === 'roll');
 
   const showPayTax =
     state.turnPhase === 'action' && currentSpace?.type === 'tax';
@@ -470,7 +471,12 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
 
       <div className={styles.actions}>
         <div className={styles.primaryAction}>
-          {state.turnPhase === 'roll' && !currentPlayer.inJail && (
+          {/*
+            ROLL_DICE / ROLL_FOR_JAIL は演出の開始と同時に turnPhase を進めるため、
+            演出中は turnPhase ではなく isRolling でロールボタンと案内文を出し続ける。
+          */}
+          {(isRolling ||
+            (state.turnPhase === 'roll' && !currentPlayer.inJail)) && (
             <div className={styles.rollButtonWrapper}>
               <Button
                 size="large"
@@ -505,7 +511,8 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
             </Button>
           )}
 
-          {state.turnPhase === 'endTurn' && (
+          {/* 演出中にターンを終えると Dice が外れて isRolling が戻らないため、終了後に出す */}
+          {!isRolling && state.turnPhase === 'endTurn' && (
             <Button size="large" onClick={handleEndTurn}>
               つぎのひとへ →
             </Button>
