@@ -115,4 +115,32 @@ describe('GameBoard さいころの演出中の表示', () => {
     });
     expect(nextButton.getAttribute('aria-disabled')).toBe('false');
   });
+
+  it('3回連続ゾロ目の演出中はターンを終えられず、次の手番でさいころを振れる', () => {
+    mockDice(2, 2);
+    const state = makeState(false);
+    render(
+      <Harness
+        initialState={{ ...state, dice: { ...state.dice, doubles: 2 } }}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: '🎲 さいころをふる！' }),
+    );
+
+    expect(screen.getByText(HINT)).toBeTruthy();
+    expect(screen.getByText(ROLLING_LABEL)).toBeTruthy();
+    expect(queryEndTurnButton()).toBeNull();
+    expect(screen.queryByRole('button', { name: /いえをたてる/ })).toBeNull();
+
+    finishRollAnimation();
+
+    expect(screen.queryByText(HINT)).toBeNull();
+    fireEvent.click(queryEndTurnButton()!);
+    const nextButton = screen.getByRole('button', {
+      name: '🎲 さいころをふる！',
+    });
+    expect(nextButton.getAttribute('aria-disabled')).toBe('false');
+  });
 });
