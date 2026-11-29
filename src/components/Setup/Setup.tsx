@@ -164,7 +164,7 @@ export default function Setup({ onStart, onResume, savedGame }: SetupProps) {
             gap: 8,
             marginBottom: 16,
             padding: '16px 24px',
-            background: 'var(--color-bg-card, #f5f5f5)',
+            background: 'var(--color-bg-card)',
             borderRadius: 16,
             width: '100%',
           }}
