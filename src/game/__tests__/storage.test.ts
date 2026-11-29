@@ -172,6 +172,18 @@ describe('saveGame / loadGame', () => {
       expect(loaded?.stockMarket).toBeUndefined();
     });
 
+    it.each([0, 7, 1.5, -1])(
+      'さいころの目が %s の保存データは null を返す',
+      (die) => {
+        const dice = { values: [die, 1], doubles: 0, rolled: true };
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({ ...createPlayingState(), dice }),
+        );
+        expect(loadGame()).toBeNull();
+      },
+    );
+
     it('money が数値でない保存データは null を返す', () => {
       const state = createPlayingState();
       const players = [

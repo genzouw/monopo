@@ -156,6 +156,14 @@ const CardSchema = v.object({
   action: CardActionSchema,
 });
 
+/** さいころの 1 個の目。移動先の計算に使うため、盤面の添字を壊す値は受け付けない。 */
+const DieValueSchema = v.pipe(
+  v.number(),
+  v.integer(),
+  v.minValue(1),
+  v.maxValue(6),
+);
+
 const PropertyStateSchema = v.object({
   ownerId: v.nullable(v.string()),
   houses: v.number(), // 0-4, 5=ホテル
@@ -223,7 +231,7 @@ export const GameStateSchema = v.object({
     communityChest: v.array(CardSchema),
   }),
   dice: v.object({
-    values: v.tuple([v.number(), v.number()]),
+    values: v.tuple([DieValueSchema, DieValueSchema]),
     doubles: v.number(),
     rolled: v.boolean(),
   }),

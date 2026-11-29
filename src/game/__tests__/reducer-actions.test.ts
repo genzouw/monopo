@@ -1211,6 +1211,20 @@ describe('RESUME_GAME', () => {
     });
     expect(next).toEqual(saved);
   });
+
+  it('移動中の保存状態は、出目の分だけ駒を進めて復元する', () => {
+    const saved: GameState = {
+      ...startedGame(),
+      dice: { values: [1, 2], doubles: 0, rolled: true },
+      turnPhase: 'moving',
+    };
+    const next = gameReducer(createInitialGameState(), {
+      type: 'RESUME_GAME',
+      savedState: saved,
+    });
+    expect(itemAt(next.players, 0).position).toBe(3);
+    expect(next).toEqual(gameReducer(saved, { type: 'FINISH_MOVING' }));
+  });
 });
 
 // ── checkNegativeMoney 経路 ──
