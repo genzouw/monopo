@@ -6,6 +6,7 @@ import type {
   BiasTurnNet,
 } from './systems/behavioralBias';
 import { STOCK_COLOR_GROUPS } from './economy';
+import { BOARD_SPACES } from './board';
 import { isBehavioralBiasActive } from './systems/behavioralBias';
 import {
   GameStateSchema,
@@ -138,16 +139,19 @@ function isIndexInRange(value: unknown, length: number): boolean {
 }
 
 /**
- * 保存データの手番（`currentPlayerIndex`）と各プレイヤーの位置（`position`）が、
- * プレイヤー配列・盤面配列の範囲内にあるかを検証する。
+ * 保存データの盤面のマス数がゲームの盤面と一致し、手番（`currentPlayerIndex`）と
+ * 各プレイヤーの位置（`position`）がプレイヤー配列・盤面配列の範囲内にあるかを検証する。
  * `players` の配列性と要素がオブジェクトであることは、呼び出し側で検証済みとする。
  *
  * @param state - JSON から復元した直後の状態（信頼できない入力）
- * @returns 手番と全プレイヤーの位置が範囲内なら true
+ * @returns 盤面のマス数が一致し、手番と全プレイヤーの位置が範囲内なら true
  */
 function hasValidIndices(state: GameState): boolean {
-  if (!Array.isArray(state.board) || state.board.length === 0) return false;
-  const boardSize = state.board.length;
+  // 移動先は盤面のマス数（40）で剰余を取って求めるため、マス数が違う盤面は範囲外を読む。
+  const boardSize = BOARD_SPACES.length;
+  if (!Array.isArray(state.board) || state.board.length !== boardSize) {
+    return false;
+  }
   return (
     isIndexInRange(state.currentPlayerIndex, state.players.length) &&
     state.players.every((p) =>

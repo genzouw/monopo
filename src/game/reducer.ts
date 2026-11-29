@@ -1859,7 +1859,12 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
 
     // ── RESUME_GAME ──
     case 'RESUME_GAME': {
-      return action.savedState;
+      const saved = action.savedState;
+      // 移動中の保存データは、ここで移動を完了させる。FINISH_MOVING を送るのは
+      // さいころの演出の完了だけで、復元後は演出が走らないため、そのままだと進行できない。
+      return saved.turnPhase === 'moving'
+        ? gameReducerInner(saved, { type: 'FINISH_MOVING' })
+        : saved;
     }
 
     // ── P1 拡張: 株式（需要供給モデル） ──
