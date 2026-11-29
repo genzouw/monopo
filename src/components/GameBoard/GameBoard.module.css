@@ -61,7 +61,7 @@
 }
 .rollingHint {
   font-size: 13px;
-  color: var(--color-text-muted, #888);
+  color: var(--color-text-light);
   text-align: center;
 }
 /* 案内文はレイアウトの高さに含めず、演出中にボードの位置が動かないようにする */
