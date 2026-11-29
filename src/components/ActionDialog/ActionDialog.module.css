@@ -249,12 +249,12 @@
 
 .moneyInput[aria-invalid='true'],
 .buildItemActions input[aria-invalid='true'] {
-  border-color: var(--color-danger, #ff4d4f);
-  background-color: var(--color-danger-bg, #fff0f0);
+  border-color: var(--color-danger);
+  background-color: var(--color-danger-bg);
 }
 .moneyInput[aria-invalid='true']:focus-visible,
 .buildItemActions input[aria-invalid='true']:focus-visible {
-  outline: 2px solid var(--color-danger, #ff4d4f);
+  outline: 2px solid var(--color-danger);
   outline-offset: 1px;
 }
 
