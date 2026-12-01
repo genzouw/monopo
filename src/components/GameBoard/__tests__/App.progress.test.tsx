@@ -62,6 +62,12 @@ function settle(ms: number): void {
   });
 }
 
+/** 演出が終わっても操作できなければ失敗とする。演出中は操作できなくてよい */
+function expectCanProgress(log: string[]): void {
+  if (!canProgress()) settle(SETTLE_MS);
+  expect({ log, progress: canProgress() }).toEqual({ log, progress: true });
+}
+
 function resetAll(): void {
   cleanup();
   localStorage.clear();
@@ -119,13 +125,8 @@ describe.skipIf(import.meta.env.STRYKER_MUTATOR_WORKER !== undefined)(
                 openAndResume();
                 const log: string[] = [];
                 for (const { pick, waitMs, reload } of steps) {
-                  // 演出中は操作できなくてよい。演出が終わっても操作できなければ失敗とする
-                  if (!canProgress()) settle(SETTLE_MS);
+                  expectCanProgress(log);
                   const buttons = operableButtons();
-                  expect({ log, progress: canProgress() }).toEqual({
-                    log,
-                    progress: true,
-                  });
                   const button = buttons[pick % buttons.length]!;
                   if (button.textContent === 'もういちどあそぶ') return;
                   log.push(button.textContent);
@@ -137,6 +138,8 @@ describe.skipIf(import.meta.env.STRYKER_MUTATOR_WORKER !== undefined)(
                   cleanup();
                   openAndResume();
                 }
+                // 最後の操作のあとも進められることを確かめる
+                expectCanProgress(log);
               },
             )
             .afterEach(resetAll),
