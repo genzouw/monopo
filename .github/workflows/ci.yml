@@ -182,10 +182,12 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('**/bun.lock') }}
-      # ヘッドレスシェルのみ取得する。OS 依存パッケージはキャッシュできないため毎回入れる
-      - name: Install Playwright Chromium
-        run: bunx playwright install --with-deps chromium --only-shell
+          # キーが完全一致するとキャッシュは保存し直されないため、取得するブラウザをキーに含める
+          key: ${{ runner.os }}-playwright-chromium-webkit-${{ hashFiles('**/bun.lock') }}
+      # Chromium はヘッドレスシェルのみ取得する (--only-shell は WebKit には影響しない)。
+      # OS 依存パッケージはキャッシュできないため毎回入れる
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium webkit --only-shell
       # preview は dist/ を配信するだけなので、先に本番ビルドを作る
       - run: bun run build
       - run: bun run test:e2e

@@ -13,7 +13,11 @@ export default defineConfig({
     baseURL: 'http://localhost:4173/monopo/',
     trace: 'on-first-retry',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // iPhone 相当 (WebKit・タッチ端末・幅 393px)。deploy.yml では実行しない
+    { name: 'mobile-safari', use: { ...devices['iPhone 15'] } },
+  ],
   webServer: {
     command: 'bun run preview',
     url: 'http://localhost:4173/monopo/',

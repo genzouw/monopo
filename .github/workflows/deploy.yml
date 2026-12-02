@@ -37,8 +37,9 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('**/bun.lock') }}
       - name: Install Playwright Chromium
         run: bunx playwright install --with-deps chromium --only-shell
+      # 目的は白画面の検出なので Chromium に限る。WebKit は PR の CI (ci.yml) で確認する
       - name: E2E Smoke (Playwright)
-        run: bun run test:e2e
+        run: bun run test:e2e --project=chromium
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
