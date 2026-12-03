@@ -16,6 +16,8 @@ export default defineConfig([
     'test-results',
     'reports',
     '.stryker-tmp',
+    // happy-css-modules の生成物。同じ型を & で重ねて出力するため、no-duplicate-type-constituents に当たる
+    'src/**/*.module.css.d.ts',
   ]),
   {
     files: ['**/*.{ts,tsx}'],
