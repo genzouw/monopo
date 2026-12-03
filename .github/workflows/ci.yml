@@ -177,15 +177,22 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile --ignore-scripts
+      # ImageOS は env コンテキストから参照できないため、ステップの出力へ渡す
+      - name: Detect runner image
+        id: runner-image
+        run: echo "os=${ImageOS}" >> "$GITHUB_OUTPUT"
       # Playwright のバージョンは bun.lock で決まるため、ブラウザのキャッシュキーにも bun.lock を使う
       - name: Cache Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('**/bun.lock') }}
-      # ヘッドレスシェルのみ取得する。OS 依存パッケージはキャッシュできないため毎回入れる
-      - name: Install Playwright Chromium
-        run: bunx playwright install --with-deps chromium --only-shell
+          # キーが完全一致するとキャッシュは保存し直されないため、取得するブラウザをキーに含める。
+          # WebKit は Ubuntu の版ごとに別のバイナリだが保存先は同じなので、ランナーの版もキーに含める
+          key: ${{ runner.os }}-${{ steps.runner-image.outputs.os }}-playwright-chromium-webkit-${{ hashFiles('**/bun.lock') }}
+      # Chromium はヘッドレスシェルのみ取得する (--only-shell は WebKit には影響しない)。
+      # OS 依存パッケージはキャッシュできないため毎回入れる
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium webkit --only-shell
       # preview は dist/ を配信するだけなので、先に本番ビルドを作る
       - run: bun run build
       - run: bun run test:e2e
