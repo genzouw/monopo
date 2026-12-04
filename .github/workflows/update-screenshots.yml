@@ -2,9 +2,6 @@ name: Update Screenshots
 
 on:
   workflow_dispatch:
-  # 基準画像の初回作成のための一時的なトリガー。マージ前に外す
-  pull_request:
-    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
