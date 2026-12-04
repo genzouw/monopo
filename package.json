@@ -17,6 +17,7 @@
     "test:coverage": "vitest --run --coverage",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:visual": "playwright test --project=chromium --grep @visual",
     "test:mutation": "stryker run",
     "preview": "vite preview",
     "sync:ai-guidelines": "bun run scripts/sync-ai-guidelines.ts",
