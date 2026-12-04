@@ -53,7 +53,7 @@ bun run dev
 - `bun run test`: Vitest を使用してテストを実行します
 - `bun run test:coverage`: テストのカバレッジを計測します
 - `bun run test:e2e`: Playwright を使用して本番ビルドの E2E スモークテストを実行します（事前に `bun run build` でのビルドと `bunx playwright install chromium webkit` によるブラウザのインストールが必要です。ビルド前に実行すると `vite preview` が空の `dist/` を配信し失敗します）
-- `bun run test:e2e:visual`: セットアップ画面と盤面の初期表示を、基準画像（`e2e/visual.spec.ts-snapshots/`）と比較します。基準画像は CI の Linux ランナーで作るため、Linux 以外ではスキップします。見た目を意図して変えたときは、Actions の `Update Screenshots` をそのブランチを選んで実行し、Artifact `screenshots` の画像をコミットします
+- `bun run test:e2e:visual`: セットアップ画面と盤面の初期表示を、基準画像（`e2e/visual.spec.ts-snapshots/`）と比較します。基準画像は CI の Linux ランナーで作るため、CI の Linux ランナー以外ではスキップします。見た目を意図して変えたときは、Actions の `Update Screenshots` をそのブランチを選んで実行し、Artifact `screenshots` の画像をコミットします
 - `bun run lint`: ESLint を使用してコードの静的解析を行います
 - `bun run format`: Prettier を使用してコードのフォーマットを行います
 - `bun run typecheck`: TypeScript の型チェックを実行します（先に CSS Modules の型定義を生成するため、CSS に定義のないクラス名の参照は型エラーになります）

@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 
-// 描画は OS・フォントで変わる。基準画像は CI と同じ Linux で作るため、それ以外では比較しない
+// 描画は OS・フォントで変わる。基準画像は CI の Linux ランナーで作るため、それ以外では比較しない
 test.skip(
-  process.platform !== 'linux',
-  '基準画像は Linux ランナーで作成・比較する',
+  process.platform !== 'linux' || !process.env.CI,
+  '基準画像は CI の Linux ランナーで作成・比較する',
 );
 
 // 手番の開始時（turnPhase: "roll"）の保存データ。互換性テスト用の save-v1.json とは分けて持つ
