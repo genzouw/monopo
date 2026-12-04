@@ -48,10 +48,11 @@ jobs:
           eslint_flags: '.'
           fail_on_error: true
       # reviewdog (filter_mode: added) は差分の行の指摘でしか失敗せず、push では判定しないため、
-      # 全ファイルの指摘をここで判定する。エラーだけでなく警告が 1 件でもあれば失敗させる
+      # 全ファイルの指摘をここで判定する。lint スクリプトは --max-warnings 0 を指定しているため、
+      # エラーだけでなく警告が 1 件でもあれば失敗する
       - name: ESLint (all files)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: bun run lint --max-warnings 0
+        run: bun run lint
 
   format:
     name: Prettier

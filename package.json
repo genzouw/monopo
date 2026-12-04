@@ -9,7 +9,7 @@
     "dev": "vite",
     "typegen:css": "hcm 'src/**/*.module.css' --logLevel silent",
     "build": "bun run --bun typegen:css && tsc -b && vite build",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "typecheck": "bun run --bun typegen:css && tsc -b --noEmit && tsc -p e2e/tsconfig.json",
