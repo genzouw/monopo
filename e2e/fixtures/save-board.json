@@ -838,7 +838,7 @@
     ]
   },
   "dice": {
-    "values": [4, 6],
+    "values": [1, 1],
     "doubles": 0,
     "rolled": false
   },
@@ -846,7 +846,7 @@
   "auction": null,
   "trade": null,
   "currentCard": null,
-  "message": "4と6がでたよ！",
+  "message": "ゲームをはじめよう！",
   "winnerId": null,
   "turnCount": 0,
   "features": {
