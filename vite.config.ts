@@ -33,6 +33,7 @@ export default defineConfig(({ command }) => ({
         'node_modules/**',
         'dist/**',
         '**/*.d.ts',
+        '**/*.d.ts.map',
         '**/*.config.*',
         '**/*.test.*',
         'src/test-setup.ts',

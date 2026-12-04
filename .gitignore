@@ -18,6 +18,10 @@ reports
 .stryker-tmp
 *.local
 
+# happy-css-modules が生成する CSS Modules の型定義
+src/**/*.module.css.d.ts
+src/**/*.module.css.d.ts.map
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

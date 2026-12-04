@@ -48,14 +48,15 @@ bun run dev
 ## コマンド一覧 (Available Commands)
 
 - `bun run dev`: 開発サーバーを起動します
-- `bun run build`: プロダクション用にビルドします
+- `bun run build`: プロダクション用にビルドします（先に CSS Modules の型定義 `*.module.css.d.ts` を生成します）
 - `bun run preview`: ビルドされたプロダクション環境をローカルでプレビューします
 - `bun run test`: Vitest を使用してテストを実行します
 - `bun run test:coverage`: テストのカバレッジを計測します
 - `bun run test:e2e`: Playwright を使用して本番ビルドの E2E スモークテストを実行します（事前に `bun run build` でのビルドと `bunx playwright install chromium webkit` によるブラウザのインストールが必要です。ビルド前に実行すると `vite preview` が空の `dist/` を配信し失敗します）
 - `bun run lint`: ESLint を使用してコードの静的解析を行います
 - `bun run format`: Prettier を使用してコードのフォーマットを行います
-- `bun run typecheck`: TypeScript の型チェックを実行します
+- `bun run typecheck`: TypeScript の型チェックを実行します（先に CSS Modules の型定義を生成するため、CSS に定義のないクラス名の参照は型エラーになります）
+- `bun run typegen:css`: CSS Modules の型定義だけを生成します。生成物はコミットしません。CSS の編集中にエディタの型を追従させるには `bunx --bun hcm 'src/**/*.module.css' --watch` を実行します
 - `bun run sync:ai-guidelines`: AI コーディングアシスタント向け設定ファイル（`.cursorrules` / `.github/copilot-instructions.md` など）を `docs/ai-guidelines.md` から再生成します
 - `bun run sync:ai-guidelines:check`: 上記の同期状態を検証します（CI で利用、差分があれば非 0 終了）
 
