@@ -16,7 +16,12 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     // iPhone 相当 (WebKit・タッチ端末・幅 393px)。deploy.yml では実行しない
-    { name: 'mobile-safari', use: { ...devices['iPhone 15'] } },
+    {
+      name: 'mobile-safari',
+      use: { ...devices['iPhone 15'] },
+      // スクリーンショット比較の基準画像は chromium の分だけを持つ
+      testIgnore: /visual\.spec\.ts/,
+    },
   ],
   webServer: {
     command: 'bun run preview',
