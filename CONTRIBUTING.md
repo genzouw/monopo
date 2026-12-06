@@ -28,6 +28,7 @@ bun run dev
 1. `bunfig.toml` の `[install]` に `minimumReleaseAgeExcludes = ["<パッケージ名>@<版>"]` を追加します。パッケージ名だけを書くと全版が対象外になるため、必ず版を指定してください。
 2. 対象のパッケージを解決し直します。`bun install` は、`bun.lock` の版が `package.json` の指定を満たす限り版を変えないため、この手順には使いません。
    - 直接依存は `bun add <パッケージ名>@<版>` を実行します（開発用の依存は `-d` を付けます）。`package.json` の指定に `^` や `~` が付いている場合は、`<パッケージ名>@^<版>` のように同じ記号を付けます。
+   - `package.json` の `overrides` にも載っている直接依存（`vite` など）には、`bun add` を使いません。`bun add` は `overrides` の指定を書き換えないため、`bun.lock` の版が変わらない場合があります。`overrides` と `dependencies` / `devDependencies` の指定を両方とも必要な版に書き換えてから（`^` や `~` は残します）、`bun install` を実行します。この場合は `bun.lock` の版が新しい指定を満たさないため、`bun install` で解決し直されます。
    - 推移的依存は `bun update <パッケージ名>` を実行します。
 3. 別のパッケージが `blocked by minimum-release-age` で止まった場合は、新しく公開された推移的依存が掛かっています。`bun info <パッケージ名> time` で版と公開時刻を確認し、問題がなければその版も除外に追加して、手順 2 を繰り返します。
 4. `bun why <パッケージ名>` を実行し、`bun.lock` の版が必要な版に変わったことを確認します。
