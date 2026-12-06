@@ -1,0 +1,4 @@
+[install]
+# 公開から 3 日（259200 秒）未満の版を、依存の解決で選ばない。
+# Renovate の minimumReleaseAge ("3 days") と同じ基準を、bun add / bun update にも適用する
+minimumReleaseAge = 259200
