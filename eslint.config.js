@@ -49,6 +49,9 @@ export default defineConfig([
       '@eslint-react/static-components': 'off',
       '@eslint-react/unsupported-syntax': 'off',
       '@eslint-react/use-memo': 'off',
+      // JSDoc の @deprecated が付いた API（依存パッケージ・DOM の型定義・自前のコード）の使用を検出する。
+      // recommendedTypeChecked には含まれず、strictTypeChecked などの strict 系の設定にだけ含まれるため個別に有効にする
+      '@typescript-eslint/no-deprecated': 'error',
       // ユニオン型の switch で case の書き忘れを検出する。到達しない default は、書き忘れを隠すため書かせない
       '@typescript-eslint/switch-exhaustiveness-check': [
         'error',

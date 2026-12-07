@@ -103,47 +103,48 @@ describe.skipIf(import.meta.env.STRYKER_MUTATOR_WORKER !== undefined)(
       'どの操作列のあとも、ゲームを進める操作ができる',
       () => {
         fc.assert(
-          fc
-            .property(
-              fc.integer({ min: 0, max: 0xffffffff }),
-              fc.integer({ min: MIN_PLAYERS, max: MAX_PLAYERS }),
-              features,
-              fc.array(step, { minLength: 20, maxLength: 80 }),
-              (seed, count, flags, steps) => {
-                vi.useFakeTimers();
-                mockGameRandom(seed);
-                saveGame(
-                  gameReducer(createInitialGameState(), {
-                    type: 'START_GAME',
-                    playerNames: TOKENS.slice(0, count).map(
-                      (_, i) => `P${i + 1}`,
-                    ),
-                    playerTokens: TOKENS.slice(0, count),
-                    features: flags,
-                  }),
-                );
-                openAndResume();
-                const log: string[] = [];
-                for (const { pick, waitMs, reload } of steps) {
-                  expectCanProgress(log);
-                  const buttons = operableButtons();
-                  const button = buttons[pick % buttons.length]!;
-                  if (button.textContent === 'もういちどあそぶ') return;
-                  log.push(button.textContent);
-                  fireEvent.click(button);
-                  settle(waitMs);
-                  if (!reload || screen.queryByText('もういちどあそぶ'))
-                    continue;
-                  log.push(`再読み込み(${waitMs}ms 後)`);
-                  cleanup();
-                  openAndResume();
-                }
-                // 最後の操作のあとも進められることを確かめる
+          fc.property(
+            fc.integer({ min: 0, max: 0xffffffff }),
+            fc.integer({ min: MIN_PLAYERS, max: MAX_PLAYERS }),
+            features,
+            fc.array(step, { minLength: 20, maxLength: 80 }),
+            (seed, count, flags, steps) => {
+              vi.useFakeTimers();
+              mockGameRandom(seed);
+              saveGame(
+                gameReducer(createInitialGameState(), {
+                  type: 'START_GAME',
+                  playerNames: TOKENS.slice(0, count).map(
+                    (_, i) => `P${i + 1}`,
+                  ),
+                  playerTokens: TOKENS.slice(0, count),
+                  features: flags,
+                }),
+              );
+              openAndResume();
+              const log: string[] = [];
+              for (const { pick, waitMs, reload } of steps) {
                 expectCanProgress(log);
-              },
-            )
-            .afterEach(resetAll),
-          { numRuns: PROGRESS_RUNS },
+                const buttons = operableButtons();
+                const button = buttons[pick % buttons.length]!;
+                if (button.textContent === 'もういちどあそぶ') return;
+                log.push(button.textContent);
+                fireEvent.click(button);
+                settle(waitMs);
+                if (!reload || screen.queryByText('もういちどあそぶ')) continue;
+                log.push(`再読み込み(${waitMs}ms 後)`);
+                cleanup();
+                openAndResume();
+              }
+              // 最後の操作のあとも進められることを確かめる
+              expectCanProgress(log);
+            },
+          ),
+          {
+            numRuns: PROGRESS_RUNS,
+            // 試行ごとに初期化する。ファイル先頭の afterEach はテストの終了時にしか動かない
+            plugins: [fc.afterEach(resetAll)],
+          },
         );
       },
       PROGRESS_RUNS * 6000,
