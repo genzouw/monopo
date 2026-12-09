@@ -279,6 +279,8 @@ jobs:
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run knip
+      # テストからしか参照されない export（本番への結線漏れ）を検出する
+      - run: bun run knip:production
 
   stylelint:
     name: Stylelint (CSS)

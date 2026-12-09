@@ -25,6 +25,7 @@
     "prepare": "husky",
     "secretlint": "secretlint \"**/*\"",
     "knip": "knip",
+    "knip:production": "knip --production --exclude types",
     "lint:text": "textlint \"**/*.md\"",
     "lint:style": "stylelint \"src/**/*.css\""
   },

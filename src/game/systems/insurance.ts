@@ -41,6 +41,10 @@ export type InsuranceBuyValidation =
  * @param state 現在のゲーム状態。
  * @param playerId 購入するプレイヤーのID。
  * @param propertyId 保険をかける物件のID。
+ *
+ * ゲームからは呼んでいない。稼働中の保険は `../insurance.ts`（保険料 3%）で、この 5% の方式は
+ * 購入操作も災害カードも未結線。結線するか削除するかが決まるまで残す（Issue #992）。
+ * @internal
  */
 export function validateBuyInsurance(
   state: GameState,

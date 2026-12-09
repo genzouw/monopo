@@ -95,7 +95,12 @@ export function calculateESGDividend(holding: ESGHolding): number {
   return Math.floor(holding.amount * ESG_DIVIDEND_RATE);
 }
 
-// 指定ターンが ESG 配当発生ターンか判定
-export function isESGDividendTurn(turnCount: number): boolean {
-  return turnCount > 0 && turnCount % ESG_DIVIDEND_INTERVAL === 0;
+/**
+ * ESG 配当を支払うターンかを返す。
+ *
+ * @param turnsHeld 購入してから経過したターン数。
+ * @returns ESG_DIVIDEND_INTERVAL ターンごとに true。
+ */
+export function isESGDividendTurn(turnsHeld: number): boolean {
+  return turnsHeld > 0 && turnsHeld % ESG_DIVIDEND_INTERVAL === 0;
 }
