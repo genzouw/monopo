@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   zizmor:
-    uses: genzouw/ci-workflows/.github/workflows/zizmor.yml@1fcbe17b2ffc7385db89656617211251758d6b37 # v1.5.86
+    uses: genzouw/ci-workflows/.github/workflows/zizmor.yml@dcb86f4c17e510458da0d314d10a1a1c0cba142d # v1.5.99
     permissions:
       contents: read
       security-events: write
