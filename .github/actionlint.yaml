@@ -39,7 +39,8 @@
 #        出なければ分岐 A（上流対応済み）、出れば分岐 B（未対応）。
 #
 #   分岐 A: `$/` エラーが出ない = 上流が対応した
-#     A-1. 本ファイルを削除する
+#     A-1. 本ファイルの `paths` と `$/` に関するコメントを削除する。
+#          `self-hosted-runner` も不要になっていればファイルごと削除する
 #     A-2. `genzouw/ci-workflows` の `.github/workflows/actionlint.yml` の `VERSION` を
 #          新版へ更新してマージし、タグを切る（CI 側は monopo の Renovate では上がらない）
 #     A-3. monopo の `.github/workflows/actionlint.yml` の
@@ -55,6 +56,13 @@
 #          `groupName: "pre-commit"` で pre-commit の更新は 1 PR にまとまるため、
 #          放置すると `$/` と無関係なフック更新まで止まる。
 #     B-3. Issue #601 はクローズせず、次のリリースを待つ
+# actionlint 1.7.12 が知らない GitHub ホステッドランナーのラベルを許可する。
+# self-hosted runner ではないが、ラベルを追加できる設定項目はここだけ。
+# actionlint が `ubuntu-26.04` に対応したら削除する。
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
+
 paths:
   .github/workflows/**:
     ignore:
