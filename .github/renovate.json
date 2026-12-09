@@ -109,6 +109,11 @@
       "groupName": "testing"
     },
     {
+      "description": "Stryker の core と runner は版を揃える必要があるため 1 PR にまとめる",
+      "matchPackageNames": ["@stryker-mutator/**"],
+      "groupName": "stryker"
+    },
+    {
       "description": "react と型定義をまとめる",
       "matchManagers": ["npm", "bun"],
       "matchPackageNames": [

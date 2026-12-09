@@ -12,6 +12,6 @@
   "incremental": true,
   "incrementalFile": "reports/stryker-incremental.json",
   "tempDirName": ".stryker-tmp",
-  "coverageAnalysis": "off",
+  "coverageAnalysis": "perTest",
   "thresholds": { "high": 80, "low": 60, "break": null }
 }
