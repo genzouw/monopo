@@ -20,7 +20,7 @@
 #
 #   副次的な効果として、本チェックが落ちること自体が Issue #601
 #   （actionlint が self-repository syntax `$/` に対応したら
-#   .github/actionlint.yaml を削除する）の着手トリガーになる。
+#   .github/actionlint.yaml の `paths` の ignore を削除する）の着手トリガーになる。
 #   上流リリースの検知は Renovate に委譲しており、rev 更新 PR が届いた時点で
 #   このチェックが失敗して作業を促す。
 
@@ -91,7 +91,7 @@ entry のタグと digest は手で合わせる必要があります。
      docker buildx imagetools inspect docker.io/rhysd/actionlint:${rev_version}
   2. .pre-commit-config.yaml の entry を
      docker.io/rhysd/actionlint:${rev_version}@sha256:<取得した digest> に更新する
-  3. Issue #601 の完了条件（.github/actionlint.yaml の削除可否）も併せて確認する
+  3. Issue #601 の完了条件（.github/actionlint.yaml の paths の ignore を削除できるか）も併せて確認する
      https://github.com/genzouw/monopo/issues/601
 EOF
   exit 1
