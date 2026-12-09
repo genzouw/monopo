@@ -95,7 +95,7 @@ const features = fc.record({
 
 afterEach(resetAll);
 
-// Stryker はミュータントごとに全テストを実行するため、対象から外す
+// 実行が遅く、ゲームロジックを広く通るため多くのミュータントで走ることになるので、Stryker では対象から外す
 describe.skipIf(import.meta.env.STRYKER_MUTATOR_WORKER !== undefined)(
   '画面操作によるゲームの進行',
   () => {

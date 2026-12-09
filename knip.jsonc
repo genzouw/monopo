@@ -1,6 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
-  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],
+  // 末尾の ! は `knip --production` で解析する本番コード。テスト専用の補助ファイルは外す
+  "project": ["src/**/*.{ts,tsx}!", "!src/test-utils.ts!", "scripts/**/*.ts"],
   // 同一ファイル内でしか使わない export は報告しない。目的は「参照ゼロ」(結線し忘れ) の検出
   "ignoreExportsUsedInFile": true,
   // コードから import されず、pre-commit / CI からだけ起動されるツール

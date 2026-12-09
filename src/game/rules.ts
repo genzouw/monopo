@@ -202,46 +202,6 @@ export function canBuildHouse(
   return state.houses <= minHouses;
 }
 
-/**
- * 指定された物件を抵当に入れることができるかを判定します。
- * カラーグループ内のいずれかの物件に家が建っている場合は抵当に入れられません。
- * @param propertyId - チェック対象の物件ID
- * @param playerId - プレイヤーID
- * @param propertyStates - 物件の状態レコード
- * @param board - ボードスペースの配列
- * @returns 抵当に入れられる場合は true
- */
-export function canMortgage(
-  propertyId: string,
-  playerId: string,
-  propertyStates: Record<string, PropertyState>,
-  board: BoardSpace[],
-): boolean {
-  const state = propertyStates[propertyId];
-  if (!state || state.ownerId !== playerId) return false;
-  if (state.isMortgaged) return false;
-  const group = getColorGroup(propertyId, board);
-  for (const id of group) {
-    if ((propertyStates[id]?.houses ?? 0) > 0) return false;
-  }
-  return true;
-}
-
-export function canUnmortgage(
-  propertyId: string,
-  playerId: string,
-  player: Player,
-  propertyStates: Record<string, PropertyState>,
-  board: BoardSpace[],
-): boolean {
-  const state = propertyStates[propertyId];
-  if (!state || state.ownerId !== playerId) return false;
-  if (!state.isMortgaged) return false;
-  const space = getSpaceById(propertyId, board)!;
-  const unmortgageCost = Math.floor((space.mortgageValue ?? 0) * 1.1);
-  return player.money >= unmortgageCost;
-}
-
 export function findNearestSpace(
   currentPosition: number,
   spaceType: 'railroad' | 'utility',

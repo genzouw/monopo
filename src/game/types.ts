@@ -57,6 +57,14 @@ export type LoanState = {
 };
 
 // ── ファクトリ関数 ──
+/**
+ * ゲーム開始時のプレイヤーを作る。
+ *
+ * @param id プレイヤーID。
+ * @param name プレイヤー名。
+ * @param token 盤面で使うコマ。
+ * @returns 所持金 1500・開始マスのプレイヤー。
+ */
 export function createInitialPlayer(
   id: string,
   name: string,
