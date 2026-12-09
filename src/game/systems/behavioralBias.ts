@@ -90,20 +90,6 @@ export function createInitialBiasState(): BehavioralBiasState {
 }
 
 /**
- * 指定した色がバブル中かを返す。
- *
- * @param state バイアス状態。
- * @param color 判定するカラーグループ。
- * @returns バブル中なら true。
- */
-export function isBubble(
-  state: BehavioralBiasState,
-  color: ColorGroup,
-): boolean {
-  return state[color]?.bubbleStartedTurn != null;
-}
-
-/**
  * 指定した色のバブルが、この手番で価格に効くかを返す。
  *
  * バブルは開始した手番の「次の手番」から有効になる。開始と同じ手番では false を返し、

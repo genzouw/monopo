@@ -10,6 +10,7 @@ import type {
   AuctionState,
   VCInvestment,
 } from './types';
+import { createInitialPlayer } from './types';
 import type { GameAction } from './actions';
 import { BOARD_SPACES, createPropertyStates } from './board';
 import { CHANCE_CARDS, COMMUNITY_CHEST_CARDS, shuffleCards } from './cards';
@@ -45,7 +46,7 @@ import {
   resolveVCInvestment,
   isVCMatured,
   calculateESGDividend,
-  ESG_DIVIDEND_INTERVAL,
+  isESGDividendTurn,
 } from './systems/altAssets';
 import { liquidateNonPropertyAssets } from './systems/loan';
 import {
@@ -827,16 +828,11 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
     // ── START_GAME ──
     case 'START_GAME': {
       const players: Player[] = action.playerNames.map((name, i) => ({
-        id: `player-${i}`,
-        name,
-        token: action.playerTokens[i] ?? '🚗',
-        money: 1500,
-        position: 0,
-        properties: [],
-        inJail: false,
-        jailTurns: 0,
-        getOutOfJailCards: 0,
-        isBankrupt: false,
+        ...createInitialPlayer(
+          `player-${i}`,
+          name,
+          action.playerTokens[i] ?? '🚗',
+        ),
         // 信用スコア拡張: 機能 ON の場合のみ初期値を付与（OFF時は undefined）
         creditScore: action.features?.creditScore
           ? CREDIT_SCORE_INITIAL
@@ -2317,7 +2313,7 @@ function applyAltAssetsEndTurn(
     if (updated.esgHoldings && updated.esgHoldings.length > 0) {
       const dividendTotal = updated.esgHoldings.reduce((sum, h) => {
         const turnsHeld = nextTurnCount - h.investedTurn;
-        if (turnsHeld > 0 && turnsHeld % ESG_DIVIDEND_INTERVAL === 0) {
+        if (isESGDividendTurn(turnsHeld)) {
           return sum + calculateESGDividend(h);
         }
         return sum;

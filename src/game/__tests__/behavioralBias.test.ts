@@ -10,13 +10,18 @@ import {
   isBubbleEffective,
   createInitialBiasState,
   isBehavioralBiasActive,
-  isBubble,
   recordStockTrade,
+  type BehavioralBiasState,
 } from '../systems/behavioralBias';
+import type { ColorGroup } from '../types';
 import { getEffectiveStockPrice } from '../economy';
 import { itemAt } from '../../test-utils';
 
 const T = BUBBLE_NET_BUY_THRESHOLD;
+
+/** 開始手番を含めて、指定した色がバブル中かを返す。 */
+const isBubble = (state: BehavioralBiasState, color: ColorGroup): boolean =>
+  state[color]?.bubbleStartedTurn != null;
 
 describe('behavioralBias', () => {
   describe('isBehavioralBiasActive', () => {
