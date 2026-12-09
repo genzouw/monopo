@@ -215,7 +215,7 @@ jobs:
   visual:
     name: Visual (Playwright screenshots)
     # 基準画像を作る update-screenshots.yml と同じイメージに固定し、描画環境を揃える
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Harden Runner
