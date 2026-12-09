@@ -23,7 +23,7 @@ bun run dev
 
 ### 週 1 回の `bun.lock` 更新 PR
 
-Renovate は毎週月曜に `bun.lock` を作り直し、`package.json` の範囲内で依存を更新する PR（`chore(deps): lock file maintenance`）を出します。この PR は draft で作られます。auto-merge にせず、`Visual (Playwright screenshots)` の結果を確認してから Ready for review にして、手動でマージしてください。`Visual` は必須チェックではないため、auto-merge にすると結果を待たずにマージされることがあります。比較が失敗した場合は、差分が意図どおりかを確認してから、`Update Screenshots` ワークフローで基準画像を撮り直します。
+Renovate は毎週月曜に `bun.lock` を作り直し、`package.json` の範囲内で依存を更新する PR（`chore(deps): lock file maintenance`）を出します。この PR は draft で作られます。auto-merge にせず、`Visual (Playwright screenshots)` の結果を確認してから Ready for review にして、手動でマージしてください。`Visual` は必須チェックではないため、auto-merge にすると結果を待たずにマージされることがあります。比較が失敗した場合は、差分が意図どおりかを確認してから、`Update Screenshots` ワークフローを PR のブランチを選んで実行し、基準画像を撮り直してコミットします（手順は [README](./README.md) の `test:e2e:visual` を参照）。画像をコミットすると Renovate はそのブランチを自動で rebase しなくなるため、以後の追従は手作業になります。
 
 ### 公開から 3 日未満の版が必要な場合
 
