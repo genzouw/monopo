@@ -16,6 +16,7 @@ on:
       - 'src/game/**/*.ts'
       - '!src/game/__tests__/**'
       - '!src/game/types.ts'
+      - '!src/game/actions.ts'
   # checkov:skip=CKV_GHA_7: mutate は対象 glob の絞り込みにのみ使う。env 経由で渡してシェル展開せず、成果物は検査用レポートで配布物のビルドに影響しない
   workflow_dispatch:
     inputs:
@@ -68,10 +69,11 @@ jobs:
           set -euo pipefail
           OPTIONS=()
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            # git diff の失敗は握りつぶさず、grep の 0 件だけを許容する
+            # git diff の失敗は握りつぶさず、grep の 0 件だけを許容する。
+            # types.ts と actions.ts は型定義だけで関連テストが 0 件になり、Stryker が失敗するため除く
             CHANGED="$(git diff --name-only --diff-filter=AMR "origin/${BASE_REF}...HEAD" -- 'src/game/*.ts')"
             MUTATE="$(printf '%s\n' "$CHANGED" |
-              { grep -v -e '^src/game/__tests__/' -e '^src/game/types\.ts$' -e '^$' || true; } |
+              { grep -v -e '^src/game/__tests__/' -e '^src/game/types\.ts$' -e '^src/game/actions\.ts$' -e '^$' || true; } |
               paste -sd, -)"
             if [ -z "$MUTATE" ]; then
               echo "対象のファイルがないため、ミューテーションテストを実行しない"
