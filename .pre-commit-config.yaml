@@ -79,7 +79,7 @@ repos:
       # 不整合を検知する。Renovate が rev だけを上げた PR をここで落とすことで、
       # 「新しい actionlint を入れたつもりで古いイメージが動く」状態を防ぐ。
       # あわせて Issue #601（actionlint が `$/` に対応したら
-      # .github/actionlint.yaml を削除する）の着手トリガーも兼ねる。
+      # .github/actionlint.yaml の `paths` の ignore を削除する）の着手トリガーも兼ねる。
       - id: actionlint-pin-consistency
         name: Check actionlint rev and Docker image tag are in sync
         entry: scripts/check-actionlint-pin.sh

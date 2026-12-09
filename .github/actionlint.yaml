@@ -18,7 +18,7 @@
 #   `uses: actions/checkout`（ref を書き忘れた通常の外部アクション参照）は
 #   引き続き検知される。
 #
-# このファイルを削除するタイミング（Refs #601）:
+# `paths` の ignore を削除するタイミング（Refs #601）:
 #   上流リリースの検知は Renovate（`.github/renovate.json` の
 #   `pre-commit` manager）に委譲している。actionlint が新版を
 #   リリースすると `.pre-commit-config.yaml` の `rev` を上げる PR が届き、
