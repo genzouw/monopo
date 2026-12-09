@@ -21,6 +21,10 @@ bun run dev
 
 リポジトリ直下の `bunfig.toml` の設定により、`bun add` / `bun update` は公開から 3 日（259200 秒）未満の版を選びません。直接依存と推移的依存の両方が対象です。乗っ取られたアカウントから公開された悪意のある版が、取り下げられる前に入ることを避けるためで、Renovate の `minimumReleaseAge` と同じ基準です。ただし、`bunx` が未インストールのパッケージを取得する場合には適用されません。
 
+### 週 1 回の `bun.lock` 更新 PR
+
+Renovate は毎週月曜に `bun.lock` を作り直し、`package.json` の範囲内で依存を更新する PR（`chore(deps): lock file maintenance`）を出します。この PR は auto-merge にせず、`Visual (Playwright screenshots)` の結果を確認してから手動でマージしてください。`Visual` は必須チェックではないため、auto-merge にすると結果を待たずにマージされることがあります。比較が失敗した場合は、差分が意図どおりかを確認してから、`Update Screenshots` ワークフローで基準画像を撮り直します。
+
 ### 公開から 3 日未満の版が必要な場合
 
 脆弱性の修正版を 3 日待たずに入れる場合などは、版を限定して待機期間の対象から外します。Renovate の脆弱性修正 PR で `bun.lock` の更新が失敗した場合は、その PR のブランチで次の手順を実行してください。
