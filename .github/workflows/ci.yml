@@ -370,7 +370,7 @@ jobs:
             ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile --ignore-scripts
       # NOTE: bun 1.4.2 で `bun audit` が利用可能になったが、推移的依存の脆弱性により CI が失敗するため、
-      # 脆弱性チェックは Dependabot に委ね、依存関係の解消後に再追加を検討する。
+      # 脆弱性は OSV-Scanner の結果 (Code scanning) で確認し、依存関係の解消後に再追加を検討する。
       - run: bun pm untrusted
 
   ai-guidelines-sync:

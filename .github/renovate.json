@@ -16,6 +16,16 @@
     ],
     "enabled": true
   },
+  "lockFileMaintenance": {
+    "description": [
+      "bun.lock を週 1 回作り直し、package.json の範囲内で推移的依存と直接依存を更新する。",
+      "schedule を省くと既定の月曜 4 時前になるため、ほかの更新 PR と同じ時間帯にそろえる。",
+      "必須チェックではない Visual を確認する前に自動マージされないよう、draft で作る。"
+    ],
+    "enabled": true,
+    "schedule": ["* 9-11 * * 1"],
+    "draftPR": true
+  },
   "prConcurrentLimit": 10,
   "labels": ["dependencies"],
   "reviewers": ["genzouw"],

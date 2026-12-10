@@ -7,7 +7,7 @@ monopo (モノポ) プロジェクトへのご関心、ありがとうござい�
 
 ## 開発環境のセットアップ
 
-本プロジェクトはパッケージマネージャーとして **必ず `bun` を使用してください**。`npm` / `yarn` / `pnpm` は使用しないでください。Bun は v1.4.4 以上が必須です。Node.js は v22 (LTS) 以上を推奨します。なお、`bun audit` は現在 `bun.lock` テキスト形式に十分対応していないため、CVE スキャンは当面 Dependabot に委ねています。
+本プロジェクトはパッケージマネージャーとして **必ず `bun` を使用してください**。`npm` / `yarn` / `pnpm` は使用しないでください。Bun は v1.4.4 以上が必須です。Node.js は v22 (LTS) 以上を推奨します。なお、`bun.lock` の脆弱性は OSV-Scanner の結果（Code scanning）で確認しています。`bun audit` は推移的依存の脆弱性で失敗するため、CI では実行していません。
 
 ```bash
 # 依存関係のインストール
@@ -20,6 +20,10 @@ bun run dev
 ## 依存パッケージの追加と更新
 
 リポジトリ直下の `bunfig.toml` の設定により、`bun add` / `bun update` は公開から 3 日（259200 秒）未満の版を選びません。直接依存と推移的依存の両方が対象です。乗っ取られたアカウントから公開された悪意のある版が、取り下げられる前に入ることを避けるためで、Renovate の `minimumReleaseAge` と同じ基準です。ただし、`bunx` が未インストールのパッケージを取得する場合には適用されません。
+
+### 週 1 回の `bun.lock` 更新 PR
+
+Renovate は毎週月曜に `bun.lock` を作り直し、`package.json` の範囲内で依存を更新する PR（`chore(deps): lock file maintenance`）を出します。この PR は draft で作られます。auto-merge にせず、`Visual (Playwright screenshots)` の結果を確認してから Ready for review にして、手動でマージしてください。`Visual` は必須チェックではないため、auto-merge にすると結果を待たずにマージされることがあります。比較が失敗した場合は、差分が意図どおりかを確認してから、`Update Screenshots` ワークフローを PR のブランチを選んで実行し、基準画像を撮り直してコミットします（手順は [README](./README.md) の `test:e2e:visual` を参照）。画像をコミットすると Renovate はそのブランチを自動で rebase しなくなるため、以後の追従は手作業になります。
 
 ### 公開から 3 日未満の版が必要な場合
 
