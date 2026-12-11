@@ -134,6 +134,28 @@ export function ownsFullColorGroup(
   return true;
 }
 
+/**
+ * 指定した種別の物件のうち、同じオーナーが所有している数を数える
+ * @param type - 物件の種別（鉄道・公共事業）
+ * @param ownerId - オーナーのプレイヤー ID
+ * @param propertyStates - 物件状態のマップ
+ * @param cache - ボードのキャッシュ
+ * @returns オーナーが所有している物件の数
+ */
+function countOwnedByType(
+  type: 'railroad' | 'utility',
+  ownerId: string,
+  propertyStates: Record<string, PropertyState>,
+  cache: ReturnType<typeof getBoardCache>,
+): number {
+  const ids = cache.byType.get(type) ?? [];
+  let owned = 0;
+  for (const id of ids) {
+    if (propertyStates[id]?.ownerId === ownerId) owned++;
+  }
+  return owned;
+}
+
 export function calculateRent(
   propertyId: string,
   propertyStates: Record<string, PropertyState>,
@@ -145,27 +167,23 @@ export function calculateRent(
   const cache = getBoardCache(board);
   const space = cache.byId.get(propertyId)!;
   if (space.type === 'railroad') {
-    const railroadIds = cache.byType.get('railroad') ?? [];
-    let ownedRailroads = 0;
-    for (const id of railroadIds) {
-      const pState = propertyStates[id];
-      if (pState?.ownerId === state.ownerId) {
-        ownedRailroads++;
-      }
-    }
-    return rentAt(space, ownedRailroads - 1);
+    const owned = countOwnedByType(
+      'railroad',
+      state.ownerId,
+      propertyStates,
+      cache,
+    );
+    return rentAt(space, owned - 1);
   }
   if (space.type === 'utility') {
-    const utilityIds = cache.byType.get('utility') ?? [];
-    let ownedUtilities = 0;
-    for (const id of utilityIds) {
-      const pState = propertyStates[id];
-      if (pState?.ownerId === state.ownerId) {
-        ownedUtilities++;
-      }
-    }
+    const owned = countOwnedByType(
+      'utility',
+      state.ownerId,
+      propertyStates,
+      cache,
+    );
     const diceTotal = diceValues[0] + diceValues[1];
-    return diceTotal * (ownedUtilities === 1 ? 4 : 10);
+    return diceTotal * (owned === 1 ? 4 : 10);
   }
   if (state.houses > 0) return rentAt(space, state.houses);
   const baseRent = rentAt(space, 0);
