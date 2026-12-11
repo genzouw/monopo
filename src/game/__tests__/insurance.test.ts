@@ -12,11 +12,6 @@ import {
   isPropertyInsured,
   shouldCollectPremium,
 } from '../insurance';
-import {
-  INSURANCE_PREMIUM_RATE,
-  calculateInsurancePremium,
-  validateBuyInsurance,
-} from '../systems/insurance';
 import type { GameState } from '../types';
 import { itemAt } from '../../test-utils';
 
@@ -114,76 +109,6 @@ describe('insurance.ts 純粋関数', () => {
       const state = startGame();
       expect(isInsuranceEnabled(state)).toBe(false);
     });
-  });
-});
-
-// ── systems/insurance 固有の純粋関数 ──
-
-describe('INSURANCE_PREMIUM_RATE', () => {
-  it('0より大きく1未満の値', () => {
-    expect(INSURANCE_PREMIUM_RATE).toBeGreaterThan(0);
-    expect(INSURANCE_PREMIUM_RATE).toBeLessThan(1);
-  });
-});
-
-describe('calculateInsurancePremium', () => {
-  it('物件価格に対する保険料を計算する（切り捨て）', () => {
-    const premium = calculateInsurancePremium(200);
-    expect(premium).toBeGreaterThan(0);
-    expect(premium).toBeLessThan(200);
-  });
-
-  it('物件価格0のとき保険料は0', () => {
-    expect(calculateInsurancePremium(0)).toBe(0);
-  });
-
-  it('保険料は物件価格を超えない', () => {
-    expect(calculateInsurancePremium(100)).toBeLessThanOrEqual(100);
-  });
-});
-
-describe('validateBuyInsurance', () => {
-  it('insurance無効時はINSURANCE_DISABLEDを返す', () => {
-    const state = startGame({ insurance: false });
-    const stateWithProp = {
-      ...state,
-      players: state.players.map((p, i) =>
-        i === 0 ? { ...p, properties: ['prop-brown-1'] } : p,
-      ),
-    };
-    const result = validateBuyInsurance(
-      stateWithProp,
-      itemAt(stateWithProp.players, 0).id,
-      'prop-brown-1',
-    );
-    expect(result).toMatchObject({ ok: false, reason: 'INSURANCE_DISABLED' });
-  });
-
-  it('物件を所有していない場合はNOT_OWNERを返す', () => {
-    const state = startGame({ insurance: true });
-    const result = validateBuyInsurance(
-      state,
-      itemAt(state.players, 0).id,
-      'prop-brown-1',
-    );
-    expect(result).toMatchObject({ ok: false, reason: 'NOT_OWNER' });
-  });
-
-  it('残金不足の場合はINSUFFICIENT_FUNDSを返す', () => {
-    const state = startGame({ insurance: true });
-    const propId = state.board.find((s) => s.type === 'property')!.id;
-    const stateWithPropNoMoney = {
-      ...state,
-      players: state.players.map((p, i) =>
-        i === 0 ? { ...p, money: 0, properties: [propId] } : p,
-      ),
-    };
-    const result = validateBuyInsurance(
-      stateWithPropNoMoney,
-      itemAt(stateWithPropNoMoney.players, 0).id,
-      propId,
-    );
-    expect(result).toMatchObject({ ok: false, reason: 'INSUFFICIENT_FUNDS' });
   });
 });
 
@@ -440,74 +365,6 @@ describe('reducer 保険統合', () => {
       state = gameReducer(state, { type: 'END_TURN' });
       expect(state.insuranceState?.[propId]).toBeUndefined();
       expect(state.players[0]?.money).toBeGreaterThanOrEqual(0);
-    });
-  });
-
-  describe('blackSwanDisaster カード', () => {
-    it('blackSwanDisasterカード: 未保険物件は家が1つ失われる', () => {
-      const state = startGame({ insurance: true });
-      const propId = state.board.find(
-        (s) => s.type === 'property' && s.color === 'brown',
-      )!.id;
-      const stateWithHouse = {
-        ...state,
-        players: state.players.map((p, i) =>
-          i === 0 ? { ...p, properties: [propId] } : p,
-        ),
-        propertyStates: {
-          ...state.propertyStates,
-          [propId]: {
-            ownerId: itemAt(state.players, 0).id,
-            houses: 2,
-            isMortgaged: false,
-          },
-        },
-        currentCard: {
-          id: 'disaster-test',
-          type: 'chance' as const,
-          text: '火災が発生！',
-          action: {
-            type: 'blackSwanDisaster' as const,
-            colorGroup: 'brown' as const,
-          },
-        },
-      };
-      const after = gameReducer(stateWithHouse, { type: 'DISMISS_CARD' });
-      expect(after.propertyStates[propId]?.houses).toBe(1);
-    });
-
-    it('blackSwanDisasterカード: 保険あり物件は家が失われない', () => {
-      const state = startGame({ insurance: true });
-      const propId = state.board.find(
-        (s) => s.type === 'property' && s.color === 'brown',
-      )!.id;
-      const stateWithInsurance = {
-        ...state,
-        players: state.players.map((p, i) =>
-          i === 0 ? { ...p, properties: [propId] } : p,
-        ),
-        propertyStates: {
-          ...state.propertyStates,
-          [propId]: {
-            ownerId: itemAt(state.players, 0).id,
-            houses: 2,
-            isMortgaged: false,
-            isInsured: true,
-          },
-        },
-        currentCard: {
-          id: 'disaster-test',
-          type: 'chance' as const,
-          text: '火災が発生！',
-          action: {
-            type: 'blackSwanDisaster' as const,
-            colorGroup: 'brown' as const,
-          },
-        },
-      };
-      const after = gameReducer(stateWithInsurance, { type: 'DISMISS_CARD' });
-      expect(after.propertyStates[propId]?.houses).toBe(2);
-      expect(after.propertyStates[propId]?.isInsured).toBe(false);
     });
   });
 });

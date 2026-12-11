@@ -143,10 +143,6 @@ const CardActionSchema = v.variant('type', [
     type: v.literal('moveNearest'),
     spaceType: v.picklist(['railroad', 'utility']),
   }),
-  v.object({
-    type: v.literal('blackSwanDisaster'),
-    colorGroup: ColorGroupSchema,
-  }),
 ]);
 
 const CardSchema = v.object({
@@ -173,7 +169,6 @@ const PropertyStateSchema = v.object({
     v.boolean(),
     v.transform((): boolean => false),
   ),
-  isInsured: v.optional(v.boolean()), // Phase 3 拡張: 損害保険（掛け捨て・1ラウンド有効）
   poisonPillActive: v.optional(v.boolean()),
 });
 
