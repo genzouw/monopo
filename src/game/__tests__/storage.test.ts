@@ -83,6 +83,19 @@ describe('saveGame / loadGame', () => {
     expect(loadGame()).toBeNull();
   });
 
+  it('抵当中の物件を含む保存データは抵当を解除して復元する', () => {
+    const state = createPlayingState();
+    state.propertyStates = {
+      mediterranean: { ownerId: 'p1', houses: 0, isMortgaged: true },
+    };
+    saveGame(state);
+    expect(loadGame()?.propertyStates.mediterranean).toEqual({
+      ownerId: 'p1',
+      houses: 0,
+      isMortgaged: false,
+    });
+  });
+
   it('phaseがplayingでない保存データはnullを返す', () => {
     localStorage.setItem(
       STORAGE_KEY,

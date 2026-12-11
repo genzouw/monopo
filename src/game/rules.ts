@@ -134,6 +134,28 @@ export function ownsFullColorGroup(
   return true;
 }
 
+/**
+ * 指定した種別の物件のうち、同じオーナーが所有している数を数える
+ * @param type - 物件の種別（鉄道・公共事業）
+ * @param ownerId - オーナーのプレイヤー ID
+ * @param propertyStates - 物件状態のマップ
+ * @param cache - ボードのキャッシュ
+ * @returns オーナーが所有している物件の数
+ */
+function countOwnedByType(
+  type: 'railroad' | 'utility',
+  ownerId: string,
+  propertyStates: Record<string, PropertyState>,
+  cache: ReturnType<typeof getBoardCache>,
+): number {
+  const ids = cache.byType.get(type) ?? [];
+  let owned = 0;
+  for (const id of ids) {
+    if (propertyStates[id]?.ownerId === ownerId) owned++;
+  }
+  return owned;
+}
+
 export function calculateRent(
   propertyId: string,
   propertyStates: Record<string, PropertyState>,
@@ -141,31 +163,27 @@ export function calculateRent(
   diceValues: [number, number],
 ): number {
   const state = propertyStates[propertyId];
-  if (!state?.ownerId || state.isMortgaged) return 0;
+  if (!state?.ownerId) return 0;
   const cache = getBoardCache(board);
   const space = cache.byId.get(propertyId)!;
   if (space.type === 'railroad') {
-    const railroadIds = cache.byType.get('railroad') ?? [];
-    let ownedRailroads = 0;
-    for (const id of railroadIds) {
-      const pState = propertyStates[id];
-      if (pState?.ownerId === state.ownerId && !pState?.isMortgaged) {
-        ownedRailroads++;
-      }
-    }
-    return rentAt(space, ownedRailroads - 1);
+    const owned = countOwnedByType(
+      'railroad',
+      state.ownerId,
+      propertyStates,
+      cache,
+    );
+    return rentAt(space, owned - 1);
   }
   if (space.type === 'utility') {
-    const utilityIds = cache.byType.get('utility') ?? [];
-    let ownedUtilities = 0;
-    for (const id of utilityIds) {
-      const pState = propertyStates[id];
-      if (pState?.ownerId === state.ownerId && !pState?.isMortgaged) {
-        ownedUtilities++;
-      }
-    }
+    const owned = countOwnedByType(
+      'utility',
+      state.ownerId,
+      propertyStates,
+      cache,
+    );
     const diceTotal = diceValues[0] + diceValues[1];
-    return diceTotal * (ownedUtilities === 1 ? 4 : 10);
+    return diceTotal * (owned === 1 ? 4 : 10);
   }
   if (state.houses > 0) return rentAt(space, state.houses);
   const baseRent = rentAt(space, 0);
@@ -183,7 +201,6 @@ export function canBuildHouse(
   const state = propertyStates[propertyId];
   if (!state || state.ownerId !== playerId) return false;
   if (state.houses >= 5) return false;
-  if (state.isMortgaged) return false;
 
   const group = getColorGroup(propertyId, board);
   if (group.length === 0) return false;
@@ -193,8 +210,6 @@ export function canBuildHouse(
     const pState = propertyStates[id];
     // Must own full color group
     if (pState?.ownerId !== playerId) return false;
-    // No property in the group can be mortgaged
-    if (pState?.isMortgaged) return false;
     const h = pState?.houses ?? 0;
     if (h < minHouses) minHouses = h;
   }
@@ -229,7 +244,7 @@ export function calculateTotalAssets(
   for (const propId of player.properties) {
     const state = propertyStates[propId];
     const space = cache.byId.get(propId)!;
-    if (!state?.isMortgaged) total += space.mortgageValue ?? 0;
+    total += space.mortgageValue ?? 0;
     if (state && state.houses > 0)
       total += Math.floor(((space.houseCost ?? 0) * state.houses) / 2);
   }

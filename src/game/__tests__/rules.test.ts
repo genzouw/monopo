@@ -89,15 +89,6 @@ describe('calculateRent', () => {
     );
   });
 
-  it('抵当に入っている場合は0を返す', () => {
-    const states = makePropertyStates({
-      mediterranean: { ownerId: 'p1', houses: 0, isMortgaged: true },
-    });
-    expect(calculateRent('mediterranean', states, BOARD_SPACES, [3, 4])).toBe(
-      0,
-    );
-  });
-
   it('鉄道1つ所有時は$25', () => {
     const states = makePropertyStates({
       'reading-rr': { ownerId: 'p1', houses: 0, isMortgaged: false },
@@ -191,14 +182,6 @@ describe('canBuildHouse', () => {
       false,
     );
   });
-
-  it('抵当に入っているグループには建設できない', () => {
-    const states = makePropertyStates({
-      mediterranean: { ownerId: 'p1', houses: 0, isMortgaged: true },
-      baltic: { ownerId: 'p1', houses: 0, isMortgaged: false },
-    });
-    expect(canBuildHouse('baltic', 'p1', states, BOARD_SPACES)).toBe(false);
-  });
 });
 
 describe('findNearestSpace', () => {
@@ -231,7 +214,7 @@ describe('calculateTotalAssets', () => {
     expect(calculateTotalAssets(player, states, BOARD_SPACES)).toBe(1500);
   });
 
-  it('物件あり（抵当なし）は現金＋抵当価値', () => {
+  it('物件ありは現金＋抵当価値', () => {
     const player = makePlayer({ money: 1000, properties: ['mediterranean'] });
     const states = makePropertyStates({
       mediterranean: { ownerId: 'p1', houses: 0, isMortgaged: false },

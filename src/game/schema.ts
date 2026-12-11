@@ -163,7 +163,12 @@ const DieValueSchema = v.pipe(
 const PropertyStateSchema = v.object({
   ownerId: v.nullable(v.string()),
   houses: v.number(), // 0-4, 5=ホテル
-  isMortgaged: v.boolean(),
+  // 廃止した抵当の状態。解除する操作がないため、読み込み時に必ず解除する。
+  // 旧ビルドは必須項目として読むため、保存データには残す
+  isMortgaged: v.pipe(
+    v.boolean(),
+    v.transform((): boolean => false),
+  ),
   poisonPillActive: v.optional(v.boolean()),
 });
 

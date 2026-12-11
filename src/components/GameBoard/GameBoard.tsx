@@ -1069,17 +1069,6 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
                   </div>
                 )}
 
-                {ps && ps.isMortgaged && (
-                  <div
-                    style={{
-                      color: 'var(--color-text-light)',
-                      textAlign: 'center',
-                    }}
-                  >
-                    💤 いまお金をかりている状態だよ
-                  </div>
-                )}
-
                 {ps && isProp && ps.houses > 0 && (
                   <div
                     style={{
@@ -1237,13 +1226,11 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
                         {space.name}
                       </span>
                       <span style={{ color: 'var(--color-text-light)' }}>
-                        {ps?.isMortgaged
-                          ? '💤'
-                          : ps?.houses === 5
-                            ? '🏨'
-                            : ps?.houses
-                              ? '🏠'.repeat(ps.houses)
-                              : ''}
+                        {ps?.houses === 5
+                          ? '🏨'
+                          : ps?.houses
+                            ? '🏠'.repeat(ps.houses)
+                            : ''}
                       </span>
                     </div>
                   ))}
