@@ -141,7 +141,7 @@ export function calculateRent(
   diceValues: [number, number],
 ): number {
   const state = propertyStates[propertyId];
-  if (!state?.ownerId || state.isMortgaged) return 0;
+  if (!state?.ownerId) return 0;
   const cache = getBoardCache(board);
   const space = cache.byId.get(propertyId)!;
   if (space.type === 'railroad') {
@@ -149,7 +149,7 @@ export function calculateRent(
     let ownedRailroads = 0;
     for (const id of railroadIds) {
       const pState = propertyStates[id];
-      if (pState?.ownerId === state.ownerId && !pState?.isMortgaged) {
+      if (pState?.ownerId === state.ownerId) {
         ownedRailroads++;
       }
     }
@@ -160,7 +160,7 @@ export function calculateRent(
     let ownedUtilities = 0;
     for (const id of utilityIds) {
       const pState = propertyStates[id];
-      if (pState?.ownerId === state.ownerId && !pState?.isMortgaged) {
+      if (pState?.ownerId === state.ownerId) {
         ownedUtilities++;
       }
     }
@@ -183,7 +183,6 @@ export function canBuildHouse(
   const state = propertyStates[propertyId];
   if (!state || state.ownerId !== playerId) return false;
   if (state.houses >= 5) return false;
-  if (state.isMortgaged) return false;
 
   const group = getColorGroup(propertyId, board);
   if (group.length === 0) return false;
@@ -193,8 +192,6 @@ export function canBuildHouse(
     const pState = propertyStates[id];
     // Must own full color group
     if (pState?.ownerId !== playerId) return false;
-    // No property in the group can be mortgaged
-    if (pState?.isMortgaged) return false;
     const h = pState?.houses ?? 0;
     if (h < minHouses) minHouses = h;
   }
@@ -229,7 +226,7 @@ export function calculateTotalAssets(
   for (const propId of player.properties) {
     const state = propertyStates[propId];
     const space = cache.byId.get(propId)!;
-    if (!state?.isMortgaged) total += space.mortgageValue ?? 0;
+    total += space.mortgageValue ?? 0;
     if (state && state.houses > 0)
       total += Math.floor(((space.houseCost ?? 0) * state.houses) / 2);
   }

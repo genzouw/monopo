@@ -141,22 +141,6 @@ describe('FINISH_MOVING - handleLanding 各種マス', () => {
     expect(next.players[1]?.money).toBe(1504); // +4 (rent)
   });
 
-  it('抵当に入った物件にとまっても家賃は払わない', () => {
-    let state = startedGame();
-    state = withPropertyOwner(state, 'baltic', 'player-1', {
-      isMortgaged: true,
-    });
-    state = withCurrentPlayer(state, { position: 0 });
-    state = {
-      ...state,
-      dice: { values: [1, 2], doubles: 0, rolled: true },
-      turnPhase: 'moving',
-    };
-    const next = gameReducer(state, { type: 'FINISH_MOVING' });
-    expect(next.players[0]?.money).toBe(1500);
-    expect(next.turnPhase).toBe('endTurn');
-  });
-
   it('3倍以上買い可能な額のとき forceBuy フェーズに入る', () => {
     let state = startedGame();
     // baltic (price=60, 3倍=180) を player-1 が所有、player-0 は十分なお金あり
@@ -1065,25 +1049,6 @@ describe('SELL_PROPERTY', () => {
       propertyId: 'mediterranean',
     });
     expect(next).toEqual(state);
-  });
-
-  it('抵当中の物件は売れない（抵当解除費用の踏み倒し防止）', () => {
-    let state = startedGame();
-    state = withPropertyOwner(state, 'mediterranean', 'player-0', {
-      isMortgaged: true,
-    });
-    state = {
-      ...state,
-      players: state.players.map((p) =>
-        p.id === 'player-0' ? { ...p, properties: ['mediterranean'] } : p,
-      ),
-    };
-    const next = gameReducer(state, {
-      type: 'SELL_PROPERTY',
-      propertyId: 'mediterranean',
-    });
-    expect(next).toEqual(state);
-    expect(next.auction).toBeNull();
   });
 
   it('売却オークションで誰も入札せず終了 → 売却者に開始価格が入金され空白地になる', () => {
