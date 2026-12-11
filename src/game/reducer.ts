@@ -90,7 +90,6 @@ import {
   validateTakeLoan,
   validateRepayLoan,
 } from './systems/loan';
-import { applyBlackSwanDisaster } from './systems/insurance';
 
 // ── 定数 ──
 
@@ -747,24 +746,6 @@ function applyCardEffect(state: GameState, card: Card): GameState {
         newState = updateCurrentPlayer(newState, { position: nearestPos });
       }
       return handleLanding(newState);
-    }
-
-    case 'blackSwanDisaster': {
-      const newPropertyStates = applyBlackSwanDisaster(
-        state.propertyStates,
-        action.colorGroup,
-        state.board,
-      );
-      const affected = state.board
-        .filter((s) => s.color === action.colorGroup)
-        .map((s) => s.name)
-        .join('・');
-      return {
-        ...state,
-        propertyStates: newPropertyStates,
-        turnPhase: 'endTurn',
-        message: `🔥ブラックスワン！${affected}エリアに災害が発生したよ！`,
-      };
     }
   }
 }
