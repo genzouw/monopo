@@ -281,7 +281,9 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
 
   const showCardDialog = !!state.currentCard;
   const showAuctionDialog = state.turnPhase === 'auction' && !!state.auction;
-  const showJailDialog = state.turnPhase === 'roll' && currentPlayer.inJail;
+  // さいころのアクション内で自動破産すると、演出中に手番が次のプレイヤーへ移るため、演出後に出す
+  const showJailDialog =
+    !isRolling && state.turnPhase === 'roll' && currentPlayer.inJail;
   const showBuildDialog = state.turnPhase === 'build';
   const showSellDialog =
     state.turnPhase === 'sell' || state.turnPhase === 'forceSell';
@@ -339,9 +341,11 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
   }, []);
 
   // ⚡ Bolt: useMemo to keep the children element reference stable, so MiniMap's React.memo isn't bypassed by a fresh JSX object on every render.
+  // 演出中は rolled に関係なく出す。さいころのアクション内で自動破産すると rolled が false に戻り、
+  // Dice が外れると onRollComplete が呼ばれず isRolling が戻らないため。
   const diceElement = useMemo(
     () =>
-      state.dice.rolled ? (
+      state.dice.rolled || isRolling ? (
         <Dice
           values={state.dice.values}
           rolling={isRolling}
