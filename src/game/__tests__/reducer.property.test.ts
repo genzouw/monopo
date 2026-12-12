@@ -101,6 +101,9 @@ function expectInvariants(state: GameState): void {
     expect(Number.isInteger(player.position)).toBe(true);
     expect(player.position).toBeGreaterThanOrEqual(0);
     expect(player.position).toBeLessThan(state.board.length);
+    if (player.isBankrupt) {
+      expect(player.properties).toEqual([]);
+    }
   }
 }
 

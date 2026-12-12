@@ -1225,6 +1225,104 @@ describe('所持金マイナス時のフェーズ遷移', () => {
     expect(next.phase).toBe('finished');
     expect(next.winnerId).toBe('player-1');
   });
+
+  it('ゾロ目の手番で自動破産しても、破産したプレイヤーに手番が戻らない', () => {
+    let state = startedGame(3);
+    // 位置 6（oriental）は player-1 のホテル付き物件。player-0 は家賃を払えない
+    state = withPropertyOwner(state, 'oriental', 'player-1', { houses: 5 });
+    state = {
+      ...state,
+      players: state.players.map((p) => {
+        if (p.id === 'player-0') return { ...p, money: 1, position: 0 };
+        if (p.id === 'player-1') return { ...p, properties: ['oriental'] };
+        return p;
+      }),
+    };
+    // startedGame 後にモック設定（shuffleCards にモックを消費させない）
+    vi.spyOn(randomModule, 'getSecureRandomInt')
+      .mockReturnValueOnce(3)
+      .mockReturnValueOnce(3) // 3・3 のゾロ目で位置 6 へ
+      .mockReturnValueOnce(1)
+      .mockReturnValueOnce(2); // 次の手番の出目 1・2
+
+    state = gameReducer(state, { type: 'ROLL_DICE' });
+    state = gameReducer(state, { type: 'FINISH_MOVING' });
+    expect(state.players[0]?.isBankrupt).toBe(true);
+    expect(state.phase).toBe('playing');
+    // END_TURN を送らなくても、破産した時点で次のプレイヤーに手番が移る
+    expect(state.currentPlayerIndex).toBe(1);
+
+    // 次の手番でさいころを振って物件を買うと、そのプレイヤーの持ち物になる
+    state = gameReducer(state, { type: 'ROLL_DICE' });
+    state = gameReducer(state, { type: 'FINISH_MOVING' });
+    state = gameReducer(state, { type: 'BUY_PROPERTY' });
+    expect(state.players[1]?.properties).toContain('baltic');
+    expect(state.players[0]?.properties).toEqual([]);
+    expect(state.players[0]?.money).toBe(0);
+    vi.restoreAllMocks();
+  });
+
+  it('自動破産すると、破産していない次のプレイヤーの手番がさいころを振る前から始まる', () => {
+    let state = startedGame(4);
+    state = {
+      ...state,
+      players: state.players.map((p) => {
+        if (p.id === 'player-0') return { ...p, money: -100, properties: [] };
+        if (p.id === 'player-1') return { ...p, isBankrupt: true, money: 0 };
+        return p;
+      }),
+      dice: { values: [3, 3], doubles: 1, rolled: true },
+      turnPhase: 'build',
+    };
+    const next = gameReducer(state, { type: 'CLOSE_BUILD_DIALOG' });
+    expect(next.players[0]?.isBankrupt).toBe(true);
+    expect(next.phase).toBe('playing');
+    // player-1 は破産済みなので飛ばす
+    expect(next.currentPlayerIndex).toBe(2);
+    expect(next.turnPhase).toBe('roll');
+    expect(next.dice).toEqual({ values: [1, 1], doubles: 0, rolled: false });
+  });
+});
+
+// ── ゲーム終了後 ──
+
+describe('ゲーム終了後のアクション', () => {
+  /**
+   * 2 人のゲームで player-0 を自動破産させ、player-1 の勝ちで終えた状態を返す。
+   * 手番は破産した player-0 のまま残り、player-0 は空き物件（mediterranean）の上にいる。
+   *
+   * @returns phase が finished の状態
+   */
+  function finishedGame(): GameState {
+    const state = withCurrentPlayer(startedGame(2), {
+      money: -100,
+      properties: [],
+      position: 1,
+    });
+    return gameReducer(state, { type: 'CLOSE_BUILD_DIALOG' });
+  }
+
+  it.each([
+    { type: 'ROLL_DICE' },
+    { type: 'FINISH_MOVING' },
+    { type: 'BUY_PROPERTY' },
+    { type: 'END_TURN' },
+  ] as const)('$type を受け付けず、状態を変えない', (action) => {
+    const finished = finishedGame();
+    expect(finished.phase).toBe('finished');
+    expect(gameReducer(finished, action)).toBe(finished);
+  });
+
+  it('START_GAME で新しいゲームを始められる', () => {
+    const next = gameReducer(finishedGame(), {
+      type: 'START_GAME',
+      playerNames: ['A', 'B'],
+      playerTokens: ['🚗', '🎩'],
+    });
+    expect(next.phase).toBe('playing');
+    expect(next.winnerId).toBeNull();
+    expect(next.players.every((p) => !p.isBankrupt)).toBe(true);
+  });
 });
 
 // ── 不正な action ──
