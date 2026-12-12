@@ -1738,8 +1738,14 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       const isDoubles =
         state.dice.values[0] === state.dice.values[1] && state.dice.rolled;
 
-      // ゾロ目でかつ刑務所でなければもう一度
-      if (isDoubles && !player.inJail && state.dice.doubles > 0) {
+      // ゾロ目でかつ刑務所でなければもう一度。
+      // 破産者が手番のまま保存されたゲームを再開できるため、破産者には振り直させない
+      if (
+        isDoubles &&
+        !player.isBankrupt &&
+        !player.inJail &&
+        state.dice.doubles > 0
+      ) {
         return {
           ...state,
           turnPhase: 'roll',

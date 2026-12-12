@@ -1317,6 +1317,25 @@ describe('所持金マイナス時のフェーズ遷移', () => {
     expect(next.currentPlayerIndex).toBe(1);
     expect(next.turnPhase).toBe('forceSell');
   });
+
+  it('破産者が手番のまま保存されたゲームは、ゾロ目でも END_TURN で次の手番に移る', () => {
+    const state = startedGame(3);
+    const saved: GameState = {
+      ...state,
+      players: state.players.map((p) =>
+        p.id === 'player-0' ? { ...p, isBankrupt: true, money: 0 } : p,
+      ),
+      dice: { values: [3, 3], doubles: 1, rolled: true },
+      turnPhase: 'endTurn',
+    };
+    const resumed = gameReducer(createInitialGameState(), {
+      type: 'RESUME_GAME',
+      savedState: saved,
+    });
+    const next = gameReducer(resumed, { type: 'END_TURN' });
+    expect(next.currentPlayerIndex).toBe(1);
+    expect(next.dice.doubles).toBe(0);
+  });
 });
 
 // ── ゲーム終了後 ──
