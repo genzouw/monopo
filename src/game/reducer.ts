@@ -399,10 +399,10 @@ function checkNegativeMoney(state: GameState): GameState {
     p.id === currentPlayerAfter.id ? { ...p, isBankrupt: true, money: 0 } : p,
   );
 
-  return passTurnAfterBankruptcy(
-    workingState,
-    newPlayers,
-    currentPlayerAfter.name,
+  // 手番以外のプレイヤーもカードの支払いで所持金がマイナスになるため、移った先も判定する。
+  // 再帰のたびに破産していないプレイヤーが減り、勝者が決まると手番は破産者に残るので止まる
+  return checkNegativeMoney(
+    passTurnAfterBankruptcy(workingState, newPlayers, currentPlayerAfter.name),
   );
 }
 

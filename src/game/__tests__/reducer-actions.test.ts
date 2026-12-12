@@ -1282,6 +1282,41 @@ describe('所持金マイナス時のフェーズ遷移', () => {
     expect(next.turnPhase).toBe('roll');
     expect(next.dice).toEqual({ values: [1, 1], doubles: 0, rolled: false });
   });
+
+  it('手番が移った先も所持金マイナスで物件がなければ、続けて破産してその次に移る', () => {
+    let state = startedGame(4);
+    state = {
+      ...state,
+      players: state.players.map((p) => {
+        if (p.id === 'player-0') return { ...p, money: -100, properties: [] };
+        if (p.id === 'player-1') return { ...p, money: -10, properties: [] };
+        return p;
+      }),
+    };
+    const next = gameReducer(state, { type: 'CLOSE_BUILD_DIALOG' });
+    expect(next.players[1]?.isBankrupt).toBe(true);
+    expect(next.phase).toBe('playing');
+    expect(next.currentPlayerIndex).toBe(2);
+    expect(next.turnPhase).toBe('roll');
+  });
+
+  it('手番が移った先が所持金マイナスで物件を持っていれば、強制売却から始まる', () => {
+    let state = startedGame(3);
+    state = withPropertyOwner(state, 'mediterranean', 'player-1');
+    state = {
+      ...state,
+      players: state.players.map((p) => {
+        if (p.id === 'player-0') return { ...p, money: -100, properties: [] };
+        if (p.id === 'player-1') {
+          return { ...p, money: -10, properties: ['mediterranean'] };
+        }
+        return p;
+      }),
+    };
+    const next = gameReducer(state, { type: 'CLOSE_BUILD_DIALOG' });
+    expect(next.currentPlayerIndex).toBe(1);
+    expect(next.turnPhase).toBe('forceSell');
+  });
 });
 
 // ── ゲーム終了後 ──
