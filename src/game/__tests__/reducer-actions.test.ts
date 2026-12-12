@@ -1249,16 +1249,14 @@ describe('所持金マイナス時のフェーズ遷移', () => {
     state = gameReducer(state, { type: 'FINISH_MOVING' });
     expect(state.players[0]?.isBankrupt).toBe(true);
     expect(state.phase).toBe('playing');
+    // END_TURN を送らなくても、破産した時点で次のプレイヤーに手番が移る
+    expect(state.currentPlayerIndex).toBe(1);
 
-    state = gameReducer(state, { type: 'END_TURN' });
-    expect(itemAt(state.players, state.currentPlayerIndex).isBankrupt).toBe(
-      false,
-    );
-
-    // 次の手番でさいころを振って物件を買っても、破産したプレイヤーの持ち物にはならない
+    // 次の手番でさいころを振って物件を買うと、そのプレイヤーの持ち物になる
     state = gameReducer(state, { type: 'ROLL_DICE' });
     state = gameReducer(state, { type: 'FINISH_MOVING' });
     state = gameReducer(state, { type: 'BUY_PROPERTY' });
+    expect(state.players[1]?.properties).toContain('baltic');
     expect(state.players[0]?.properties).toEqual([]);
     expect(state.players[0]?.money).toBe(0);
     vi.restoreAllMocks();
