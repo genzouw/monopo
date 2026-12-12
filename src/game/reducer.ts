@@ -307,6 +307,42 @@ function checkWinner(players: Player[]): string | null {
 }
 
 /**
+ * 破産を反映したプレイヤー一覧で勝者を判定し、手番を締めくくる。
+ * 勝者が決まらなければ、次の破産していないプレイヤーの手番をさいころを振る前から始める。
+ * 破産したプレイヤーのゾロ目の回数は持ち越さないため、破産者に手番が戻ることはない。
+ *
+ * @param state - 破産を反映する前の状態
+ * @param players - 破産を反映したプレイヤー一覧
+ * @param bankruptName - 破産したプレイヤーの名前
+ * @returns 勝者の判定と手番の移動を反映した状態
+ */
+function passTurnAfterBankruptcy(
+  state: GameState,
+  players: Player[],
+  bankruptName: string,
+): GameState {
+  const winnerId = checkWinner(players);
+  const winner = players.find((p) => p.id === winnerId);
+
+  return {
+    ...state,
+    players,
+    phase: winnerId ? 'finished' : state.phase,
+    currentPlayerIndex: winnerId
+      ? state.currentPlayerIndex
+      : nextActivePlayer(players, state.currentPlayerIndex),
+    auction: null,
+    trade: null,
+    turnPhase: 'roll',
+    dice: { values: [1, 1], doubles: 0, rolled: false },
+    winnerId,
+    message: winner
+      ? `${winner.name}のかちだよ！🎉`
+      : `${bankruptName}ははさんしたよ…`,
+  };
+}
+
+/**
  * 所持金がマイナスのプレイヤーを検出し:
  * - P3-a 拡張: まず非不動産資産（①暗号資産→②VC→③株式）を自動清算
  * - 物件あり → forceSellフェーズに遷移（強制売りだし）
@@ -363,18 +399,11 @@ function checkNegativeMoney(state: GameState): GameState {
     p.id === currentPlayerAfter.id ? { ...p, isBankrupt: true, money: 0 } : p,
   );
 
-  const winnerId = checkWinner(newPlayers);
-
-  return {
-    ...workingState,
-    players: newPlayers,
-    phase: winnerId ? 'finished' : workingState.phase,
-    winnerId: winnerId ?? workingState.winnerId,
-    turnPhase: 'endTurn',
-    message: winnerId
-      ? `${newPlayers.find((p) => p.id === winnerId)!.name}のかちだよ！🎉`
-      : `${currentPlayerAfter.name}ははさんしたよ…`,
-  };
+  return passTurnAfterBankruptcy(
+    workingState,
+    newPlayers,
+    currentPlayerAfter.name,
+  );
 }
 
 function drawCard(
@@ -768,6 +797,16 @@ export function createInitialGameState(): GameState {
 // ── Reducer ──
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
+  // 勝者が決まった後は、状態を作り直すアクションしか受け付けない。
+  // ゲームは破産者が手番のまま終わるため、受け付けると破産者がさいころを振って物件を買える
+  if (
+    state.phase === 'finished' &&
+    action.type !== 'START_GAME' &&
+    action.type !== 'RESUME_GAME'
+  ) {
+    return state;
+  }
+
   const result = gameReducerInner(state, action);
   if (result.phase !== 'playing') return result;
 
@@ -1686,25 +1725,11 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         return p;
       });
 
-      const winnerId = checkWinner(newPlayers);
-      const newPhase = winnerId ? 'finished' : state.phase;
-      const nextIndex = nextActivePlayer(newPlayers, state.currentPlayerIndex);
-
-      return {
-        ...state,
-        players: newPlayers,
-        propertyStates: newPropertyStates,
-        phase: newPhase,
-        currentPlayerIndex: winnerId ? state.currentPlayerIndex : nextIndex,
-        auction: null,
-        trade: null,
-        turnPhase: 'roll',
-        dice: { values: [1, 1], doubles: 0, rolled: false },
-        winnerId,
-        message: winnerId
-          ? `${newPlayers.find((p) => p.id === winnerId)!.name}のかちだよ！`
-          : `${player.name}ははさんしたよ…`,
-      };
+      return passTurnAfterBankruptcy(
+        { ...state, propertyStates: newPropertyStates },
+        newPlayers,
+        player.name,
+      );
     }
 
     // ── END_TURN ──
