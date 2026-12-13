@@ -52,7 +52,7 @@ Issue から自動でコード変更・PRを生成する Sweep AI GitHub App 向
 ## 削除: Repomix による codebase.xml の自動生成について
 
 `main` への push ごとに `codebase.xml` を生成して成果物 `codebase` に保存する `.github/workflows/ai-repomix.yml` を導入していましたが、削除しました（Issue #1023）。
-この成果物を取得して読む AI ワークフローは #775・#779・#889 で削除されており、生成した `codebase.xml` を使う処理が残っていなかったためです。
+`codebase.xml` を読んでいた AI ワークフローは #607 で削除されており、成果物 `codebase` を取得するワークフローは導入当初からなかったため、生成した `codebase.xml` を使う処理が残っていませんでした。
 同じ理由で、生成に使っていた composite action `.github/actions/bundle-codebase` と、devDependencies の `repomix` も削除しました。
 
 `repomix.config.json` は、手元で `repomix` コマンドを実行するときの設定として残しています。
