@@ -187,6 +187,10 @@ describe('GameBoard さいころの演出中の表示', () => {
       finishRollAnimation();
 
       expect(screen.queryByText(ROLLING_LABEL)).toBeNull();
+      // 破産でさいころは消えるため、出目は通知に残す
+      expect(
+        screen.getByText(/1と2がでたよ！たろうははさんしたよ…/),
+      ).toBeTruthy();
       const nextButton = screen.getByRole('button', { name: nextRollName });
       expect(nextButton.getAttribute('aria-disabled')).not.toBe('true');
     },

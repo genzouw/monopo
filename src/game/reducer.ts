@@ -1030,7 +1030,17 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
   if (result.turnPhase === 'auction') return result;
 
   // 通常時の所持金マイナスチェック
-  return checkNegativeMoney(result);
+  const settled = checkNegativeMoney(result);
+
+  // 刑務所のロールの罰金で破産すると、手番が移ってさいころが戻り、出目が画面に残らないため通知に含める
+  if (
+    action.type === 'ROLL_FOR_JAIL' &&
+    settled.currentPlayerIndex !== result.currentPlayerIndex
+  ) {
+    const [d1, d2] = result.dice.values;
+    return { ...settled, message: `${d1}と${d2}がでたよ！${settled.message}` };
+  }
+  return settled;
 }
 
 function gameReducerInner(state: GameState, action: GameAction): GameState {
