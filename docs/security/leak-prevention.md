@@ -33,7 +33,7 @@
     - **必須（Docker）**: `actionlint-docker` は Docker イメージとして実行されるため、`.github/workflows/` 配下のファイルをコミットする際は事前に Docker（Docker Desktop 等）を起動しておく必要があります。Docker が未起動の場合、コミット時にこのフックが失敗しブロックされます。`pre-commit run --all-files` を実行することで、コミット前にローカルで動作確認できます。
   - **バージョン固定の整合性検証 (`actionlint-pin-consistency`)**: `actionlint-docker` の `entry` は digest 固定（CWE-494: 整合性チェックなしのコード取得対策）していますが、Renovate の pre-commit 更新は `rev` 行しか書き換えません。`rev` だけが上がって `entry` が古いまま残ると、フック定義と実際に実行されるイメージがずれます。`scripts/check-actionlint-pin.sh` を実行するローカルフックで両者のバージョン一致を検証し、不一致のまま `.pre-commit-config.yaml` を変更できないようにしています。
   - **digest の実体検証 (`actionlint-digest` ワークフロー)**: 上記のフックが見るのはバージョン文字列の一致までで、`entry` の digest がそのタグの実体と一致しているかは検証できません（オフラインで完結させるため）。`.pre-commit-config.yaml` を変更する PR に限り、`.github/workflows/actionlint-digest.yml` が `scripts/verify-actionlint-digest.sh` を実行し、`docker buildx imagetools inspect` で取得したタグの manifest digest と `entry` の digest を比較します。不一致は失敗にします。docker を実行できない場合と、タグがレジストリに無い場合（`manifest unknown`）も、再試行しても直らず検証が空振りになるため失敗にします。レジストリへ到達できない場合（ネットワーク断・rate limit・認証失敗。再試行後）だけは、最後の stderr 1 行を含む `::warning::` を残して成功扱いとし、ネットワーク不調で無関係な PR を止めないようにしています。ローカルの pre-commit には組み込みません。このチェックは助言的なもので、必須チェックではありません（`paths` フィルタ付きのため、対象外の PR では実行されず、必須にすると未実行のまま待ち続けます）。必須化するかはオーナーの判断で、その場合は `paths` を外して常時実行にする必要があります。
-  - **`zizmor` の検査範囲**: `zizmor` はワークフローファイルに加えて `.github/dependabot.yml` および `action.yml` / `action.yaml`（コンポジットアクション）も検査対象に含みます。
+  - **`zizmor` の検査範囲**: `zizmor` はワークフローファイルに加えて `action.yml` / `action.yaml`（コンポジットアクション）も検査対象に含みます。
   - **実行モードの固定**: `args: ['--no-progress', '--offline']` により**オフラインモードに固定**しています。`zizmor` は `GH_TOKEN` / `GITHUB_TOKEN` / `ZIZMOR_GITHUB_TOKEN` のいずれかが環境変数にあると自動でオンラインモードへ切り替わり、追加検知によってコミットがブロックされます。固定しない場合「トークンを export している開発者だけコミットできない」状態となり、その回避に使われる `git commit --no-verify` が gitleaks を含む**すべての**フックを無効化してしまうため、ローカルはオフラインに固定しています。オンライン検査は CI (`.github/workflows/zizmor.yml`) が担当します。
   - これにより、インジェクションリスクや不適切な権限指定といった CI 固有の脆弱性を**ローカルで早期に検知します**。ただし `git commit --no-verify` やフック未インストールの場合は素通りするため、これは「未然の防止」ではなく早期検知の層です。すり抜けた場合は CI の `zizmor.yml` で検知します。
   - **検知漏れの補完**: 動的に取得される外部スクリプトなど `actionlint` の対象外となるリスクは、`zizmor` および `permissions-audit.yml` の CI 検査で補完します。
@@ -126,13 +126,15 @@ CI の監査ワークフロー (`.github/workflows/permissions-audit.yml`) に�
 - **必須**: 開発環境には [TruffleHog](https://github.com/trufflesecurity/trufflehog) をインストールしてください（例: `brew install trufflehog`）。未インストールの場合、コミット時にエラーが発生してブロックされます。
 - **オフライン時の回避策**: TruffleHog はデフォルトでシークレットの有効性を外部プロバイダに問い合わせて検証するため、オフライン環境ではコミットが失敗する場合があります。その場合は `SKIP=trufflehog git commit ...` のようにフックを一時的にスキップしてください。
 
-### Dependabot による pre-commit ツール、GitHub Actions および Python (pip) パッケージの自動更新と、pre-commit ツールおよび GitHub Actions のグループ化
+### Renovate による pre-commit フック・GitHub Actions・Python (pip) パッケージの自動更新とグループ化
 
-シークレット検知ツール（gitleaks, trufflehog, detect-secrets）を含む `pre-commit` フックや、CI ワークフローで利用する `github-actions` のバージョンを常に最新かつ安全に保つため、`.github/dependabot.yml` にてこれらのエコシステムの自動更新を有効化しています。これにより、新しいシークレットパターンへの対応や脆弱性修正が継続的かつ自動で取り込まれ、漏洩防止の防御力が維持されます。
+Renovate（`.github/renovate.json`）で、`pre-commit` フックと CI ワークフローで利用する GitHub Actions の自動更新を有効にしています。`pre-commit` フックには、シークレット検知ツール（gitleaks, trufflehog, detect-secrets）が含まれます。新しいシークレットパターンへの対応や脆弱性修正が継続的に取り込まれるため、漏洩防止の防御力が維持されます。依存更新は #708 で Dependabot から Renovate へ移行しており、`.github/dependabot.yml` はリポジトリにありません。Dependabot の設定ファイルを新しく作ると、同じ依存の更新 PR が Renovate と Dependabot から二重に作られます。
 
-また、更新 PR の乱立によるアラート疲労を防ぐため、`github-actions` と `pre-commit` の**バージョン更新**はそれぞれ `groups` 設定（`applies-to: version-updates`）を用いて単一の PR にまとめて通知されるよう構成しています。一方、**セキュリティ更新**（脆弱性修正）はグループ化の対象外で、Dependabot が従来どおり個別の PR として即時に作成します。これにより、脆弱性修正が他のバージョン更新の検証待ちでブロックされることなく、遅滞なく取り込めるようにしています。
+更新 PR の乱立によるアラート疲労を防ぐため、GitHub Actions・`pre-commit`・pip の**バージョン更新**は、`packageRules` の `groupName` でそれぞれ 1 つの PR にまとめています。ただしメジャー版の更新は、Renovate の既定（`separateMajorMinor: true`）により、同じグループでもマイナー・パッチの更新とは別の PR になります（例: #1008）。`bun.lock` は `lockFileMaintenance` で週 1 回作り直し、`package.json` の範囲内で推移的依存も更新します。
 
-**pip 対象ファイルに関する備考**: `requirements-ddgs.txt` はファイル先頭のコメントの通り `pip-compile --allow-unsafe --generate-hashes --no-index --output-file=requirements-ddgs.txt requirements.in` で生成されたハッシュ固定ファイルですが、対応する `requirements.in` はリポジトリに含まれていません。dependabot-core の pip アップデータは、`.in` ファイルが1つもリポジトリに存在しない場合、`.txt` ファイル先頭のコメント内容に関わらずそれを pip-compile 形式のロックファイルとして扱わず、通常の `requirements.txt` として取得・解析します（`.in` が1件でも存在すれば、内容一致やファイル名の対応関係に基づき pip-compile 形式として扱われます）。したがって `.in` が存在しないこと自体は、定期実行（毎週月曜日）での更新 PR 未生成の原因にはなりません。`requirements.in` の追加を検討する場合は、更新 PR が生成されないことへの対処としてではなく、`pip-compile` による依存関係管理（上限バージョンの明示や再コンパイルの自動化など）へ移行する設計変更として位置づけてください。なお、その場合でも dependabot-core の pip アップデータは再コンパイル時に常に自前の `--index-url` を注入する実装のため、`--no-index` の除去は必須の対応ではありません。
+一方、**脆弱性修正**の PR は `vulnerabilityAlerts` の設定で作られ、Renovate の既定（`groupName: null`）によりグループ化の対象外です。本リポジトリでは `minimumReleaseAge`（3 日の待機）と `schedule` の対象からも外しているため、脆弱性修正は他のバージョン更新の検証待ちでブロックされず、個別の PR として即時に作られます。Renovate はこの PR を、GitHub の Dependabot alerts（リポジトリ設定で有効）を読み取って作ります。そのため Dependabot alerts を無効にすると、脆弱性修正の PR も作られなくなります。Dependabot 自身が修正 PR を作る Dependabot security updates はリポジトリ設定で無効にしているため、脆弱性修正の PR が Dependabot から届くことはありません。
+
+**pip 対象ファイルに関する備考**: `requirements-ddgs.txt` はファイル先頭のコメントの通り `pip-compile --allow-unsafe --generate-hashes --no-index --output-file=requirements-ddgs.txt requirements.in` で生成されたハッシュ固定ファイルです。ただし、対応する `requirements.in` はリポジトリに含まれていません。Renovate は `pip_requirements` マネージャーでこのファイルを通常の requirements ファイルとして扱い、バージョンと `--hash` の値を書き換えた更新 PR を作ります（例: #996）。`requirements.in` の追加を検討する場合は、`pip-compile` による依存関係管理（上限バージョンの明示や再コンパイルの自動化など）へ移行する設計変更として位置づけてください。
 
 ### 追加のカスタム漏洩検知・抑止対策 (Gitleaks 強化 - IMDS・インフラ情報露出防止)
 
