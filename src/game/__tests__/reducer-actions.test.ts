@@ -5,6 +5,7 @@ import type { GameState, Card, Player } from '../types';
 import type { GameAction } from '../actions';
 import { itemAt, valueOf } from '../../test-utils';
 import { getSpaceAt } from '../rules';
+import { CHANCE_CARDS } from '../cards';
 
 // ── ヘルパー ──
 
@@ -1525,23 +1526,52 @@ describe('所持金マイナス時のフェーズ遷移', () => {
     expect(next.players[2]?.vcInvestments).toBeUndefined();
   });
 
-  it('破産者が手番のまま保存されたゲームは、ゾロ目でも END_TURN で次の手番に移る', () => {
-    const state = startedGame(3);
-    const saved: GameState = {
+  /**
+   * 修正前の版で、player-0 が破産したまま手番に残って保存された状態を返す。
+   *
+   * @param count - プレイヤーの人数
+   * @param turnPhase - 保存した時点のフェーズ
+   * @returns 手番のプレイヤーが破産している状態
+   */
+  function savedWithBankruptTurn(
+    count: number,
+    turnPhase: GameState['turnPhase'],
+  ): GameState {
+    const state = startedGame(count);
+    return {
       ...state,
       players: state.players.map((p) =>
         p.id === 'player-0' ? { ...p, isBankrupt: true, money: 0 } : p,
       ),
-      dice: { values: [3, 3], doubles: 1, rolled: true },
-      turnPhase: 'endTurn',
+      dice: { values: [3, 3], doubles: 1, rolled: turnPhase !== 'roll' },
+      currentCard: itemAt(CHANCE_CARDS, 0),
+      turnPhase,
     };
-    const resumed = gameReducer(createInitialGameState(), {
+  }
+
+  it.each(['roll', 'moving', 'action', 'endTurn'] as const)(
+    '破産者が手番のまま %s で保存されたゲームは、再開すると次の手番に移る',
+    (turnPhase) => {
+      const next = gameReducer(createInitialGameState(), {
+        type: 'RESUME_GAME',
+        savedState: savedWithBankruptTurn(3, turnPhase),
+      });
+      expect(next.currentPlayerIndex).toBe(1);
+      expect(next.turnPhase).toBe('roll');
+      expect(next.dice).toEqual({ values: [1, 1], doubles: 0, rolled: false });
+      expect(next.currentCard).toBeNull();
+      expect(next.players[0]?.position).toBe(0);
+      expect(next.message).toContain('プレイヤー1ははさんしたよ…');
+    },
+  );
+
+  it('破産者が手番のまま保存され、残りが 1 人なら、再開するとその人の勝ちになる', () => {
+    const next = gameReducer(createInitialGameState(), {
       type: 'RESUME_GAME',
-      savedState: saved,
+      savedState: savedWithBankruptTurn(2, 'roll'),
     });
-    const next = gameReducer(resumed, { type: 'END_TURN' });
-    expect(next.currentPlayerIndex).toBe(1);
-    expect(next.dice.doubles).toBe(0);
+    expect(next.phase).toBe('finished');
+    expect(next.winnerId).toBe('player-1');
   });
 });
 

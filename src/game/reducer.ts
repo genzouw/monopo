@@ -1954,14 +1954,8 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       const isDoubles =
         state.dice.values[0] === state.dice.values[1] && state.dice.rolled;
 
-      // ゾロ目でかつ刑務所でなければもう一度。
-      // 破産者が手番のまま保存されたゲームを再開できるため、破産者には振り直させない
-      if (
-        isDoubles &&
-        !player.isBankrupt &&
-        !player.inJail &&
-        state.dice.doubles > 0
-      ) {
+      // ゾロ目でかつ刑務所でなければもう一度
+      if (isDoubles && !player.inJail && state.dice.doubles > 0) {
         return {
           ...state,
           turnPhase: 'roll',
@@ -1991,6 +1985,18 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
     // ── RESUME_GAME ──
     case 'RESUME_GAME': {
       const saved = action.savedState;
+      // 破産者に手番が残ったまま保存されたゲームは、次の手番へ移す。
+      // そのまま復元すると、破産者がさいころを振って物件を買える
+      if (saved.phase === 'playing') {
+        const player = getCurrentPlayer(saved);
+        if (player.isBankrupt) {
+          return passTurnAfterBankruptcy(
+            { ...saved, currentCard: null },
+            saved.players,
+            player.name,
+          );
+        }
+      }
       // 移動中の保存データは、ここで移動を完了させる。FINISH_MOVING を送るのは
       // さいころの演出の完了だけで、復元後は演出が走らないため、そのままだと進行できない。
       return saved.turnPhase === 'moving'
