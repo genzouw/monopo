@@ -1483,12 +1483,12 @@ describe('所持金マイナス時のフェーズ遷移', () => {
     const next = gameReducer(
       {
         ...chained,
-        dice: { values: [3, 4], doubles: 0, rolled: true },
+        dice: { values: [2, 3], doubles: 0, rolled: true },
         turnPhase: 'endTurn',
       },
       { type: 'END_TURN' },
     );
-    expect(next.players[2]?.money).toBe(650);
+    expect(next.players[2]?.money).toBe(550);
     expect(next.players[2]?.vcInvestments).toBeUndefined();
   });
 
