@@ -307,8 +307,114 @@ function checkWinner(players: Player[]): string | null {
 }
 
 /**
+ * 手番を 1 つ数えて手番終了時の処理（資産イベント・景気・保険・行動バイアス）を適用し、
+ * 次の破産していないプレイヤーの手番をさいころを振る前から始める。
+ * VC の満期判定は出目の合計を使うため、出目を戻すのは処理の後にする。
+ * `message` は呼び出し側が組み立てる。
+ *
+ * @param state - 締めくくる手番の出目を持った状態
+ * @returns 次の手番の状態と、表示が必要な資産イベントと景気のメッセージ
+ */
+function advanceTurn(state: GameState): {
+  state: GameState;
+  eventMessages: string[];
+  economyMessage: string;
+} {
+  const nextTurnCount = (state.turnCount ?? 0) + 1;
+  const diceSum = state.dice.values[0] + state.dice.values[1];
+
+  // P3 拡張: 新アセットクラスの処理
+  let stateAfterAlt = state;
+  if (state.features?.altAssets) {
+    stateAfterAlt = applyAltAssetsEndTurn(state, nextTurnCount, diceSum);
+  }
+
+  const nextIndex = nextActivePlayer(
+    stateAfterAlt.players,
+    stateAfterAlt.currentPlayerIndex,
+  );
+
+  // P2-a 拡張: 景気サイクル更新
+  let newEconomyStatus = state.economyStatus;
+  // 株価は景気の影響を受けない基準価格として保持し、実効価格は売買・表示時に
+  // getEffectiveStockPrice で景気乗数を掛けて算出する。よって景気遷移で
+  // stockMarket 自体を書き換えることはない（不況→回復で実効株価が自動回復する）。
+  const newStockMarket = state.stockMarket;
+  let economyMessage = '';
+
+  if (isMacroEconomyEnabled(state) && newEconomyStatus) {
+    if (shouldUpdateEconomy(nextTurnCount)) {
+      const prevStatus = newEconomyStatus;
+      newEconomyStatus = transitionEconomy(newEconomyStatus, getSecureRandom());
+      // 金融危機に突入した場合: 株式機能 ON のときだけ株価暴落をアナウンスする。
+      // 暴落自体は景気乗数（crisis=0.4 倍）として実効株価に反映され、
+      // 景気回復とともに自動的に元の水準へ戻る。
+      // 株式機能 OFF のときは存在しない株価暴落をアナウンスしないよう、汎用文言にする。
+      if (newEconomyStatus === 'crisis' && prevStatus !== 'crisis') {
+        economyMessage = isStocksEnabled(state)
+          ? ' ⚠️金融危機！株価が暴落したよ！'
+          : ' ⚠️金融危機！景気が急変したよ！';
+      } else if (newEconomyStatus !== prevStatus) {
+        const statusNames: Record<EconomyStatus, string> = {
+          boom: '好況',
+          normal: '通常',
+          recession: '不況',
+          crisis: '金融危機',
+        };
+        economyMessage = ` 📊景気が${statusNames[newEconomyStatus]}になったよ！`;
+      }
+    }
+  }
+
+  // P2-c 拡張: 保険システム（featureFlag OFF 時は完全スキップ）
+  let stateAfterInsurance = stateAfterAlt;
+  if (isInsuranceEnabled(stateAfterAlt)) {
+    stateAfterInsurance = applyInsuranceOnEndTurn(stateAfterAlt, nextTurnCount);
+  }
+
+  // 資産イベント（VC満期・ESG配当・保険料徴収・火災）のメッセージは
+  // ターン告知で上書きすると一度も表示されず、物件消滅などが無通知になる。
+  // 告知の前に連結して必ず表示する。
+  const eventMessages: string[] = [];
+  if (stateAfterAlt.message !== state.message) {
+    eventMessages.push(stateAfterAlt.message);
+  }
+  if (stateAfterInsurance.message !== stateAfterAlt.message) {
+    eventMessages.push(stateAfterInsurance.message);
+  }
+  // 行動経済学拡張: バブルの崩壊判定。turnCount を進めた後の値と、景気更新後の景気で呼ぶ。
+  // 機能 OFF のときはキーも付けず、状態を既存挙動と同一に保つ。
+  let biasPatch: { behavioralBias: BehavioralBiasState } | null = null;
+  if (isBehavioralBiasActive(state.features)) {
+    const advanced = advanceBiasTurn(
+      state.behavioralBias ?? createInitialBiasState(),
+      nextTurnCount,
+      isMacroEconomyEnabled(state) ? newEconomyStatus : undefined,
+    );
+    biasPatch = { behavioralBias: advanced.state };
+    for (const ev of advanced.events) eventMessages.push(ev.message);
+  }
+
+  return {
+    state: {
+      ...stateAfterInsurance,
+      currentPlayerIndex: nextIndex,
+      turnPhase: 'roll',
+      turnCount: nextTurnCount,
+      dice: { values: [1, 1], doubles: 0, rolled: false },
+      economyStatus: newEconomyStatus,
+      stockMarket: newStockMarket,
+      ...(biasPatch ?? {}),
+    },
+    eventMessages,
+    economyMessage,
+  };
+}
+
+/**
  * 破産を反映したプレイヤー一覧で勝者を判定し、手番を締めくくる。
- * 勝者が決まらなければ、次の破産していないプレイヤーの手番をさいころを振る前から始める。
+ * 勝者が決まらなければ、破産者の手番も 1 つ数えて手番終了時の処理を適用してから、
+ * 次の破産していないプレイヤーの手番をさいころを振る前から始める。
  * 破産したプレイヤーのゾロ目の回数は持ち越さないため、破産者に手番が戻ることはない。
  *
  * @param state - 破産を反映する前の状態
@@ -321,24 +427,37 @@ function passTurnAfterBankruptcy(
   players: Player[],
   bankruptName: string,
 ): GameState {
+  const bankrupted: GameState = {
+    ...state,
+    players,
+    auction: null,
+    trade: null,
+  };
   const winnerId = checkWinner(players);
   const winner = players.find((p) => p.id === winnerId);
 
+  if (winner) {
+    return {
+      ...bankrupted,
+      phase: 'finished',
+      turnPhase: 'roll',
+      dice: { values: [1, 1], doubles: 0, rolled: false },
+      winnerId,
+      message: `${winner.name}のかちだよ！🎉`,
+    };
+  }
+
+  const {
+    state: nextState,
+    eventMessages,
+    economyMessage,
+  } = advanceTurn(bankrupted);
+
   return {
-    ...state,
-    players,
-    phase: winnerId ? 'finished' : state.phase,
-    currentPlayerIndex: winnerId
-      ? state.currentPlayerIndex
-      : nextActivePlayer(players, state.currentPlayerIndex),
-    auction: null,
-    trade: null,
-    turnPhase: 'roll',
-    dice: { values: [1, 1], doubles: 0, rolled: false },
-    winnerId,
-    message: winner
-      ? `${winner.name}のかちだよ！🎉`
-      : `${bankruptName}ははさんしたよ…`,
+    ...nextState,
+    message:
+      [`${bankruptName}ははさんしたよ…`, ...eventMessages].join(' ') +
+      economyMessage,
   };
 }
 
@@ -1754,87 +1873,12 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         };
       }
 
-      const nextTurnCount = (state.turnCount ?? 0) + 1;
-      const diceSum = state.dice.values[0] + state.dice.values[1];
-
-      // P3 拡張: 新アセットクラスの処理
-      let stateAfterAlt = state;
-      if (state.features?.altAssets) {
-        stateAfterAlt = applyAltAssetsEndTurn(state, nextTurnCount, diceSum);
-      }
-
-      const nextIndex = nextActivePlayer(
-        stateAfterAlt.players,
-        stateAfterAlt.currentPlayerIndex,
-      );
-      const nextPlayer = getPlayerAt(stateAfterAlt.players, nextIndex);
-
-      // P2-a 拡張: 景気サイクル更新
-      let newEconomyStatus = state.economyStatus;
-      // 株価は景気の影響を受けない基準価格として保持し、実効価格は売買・表示時に
-      // getEffectiveStockPrice で景気乗数を掛けて算出する。よって景気遷移で
-      // stockMarket 自体を書き換えることはない（不況→回復で実効株価が自動回復する）。
-      const newStockMarket = state.stockMarket;
-      let economyMessage = '';
-
-      if (isMacroEconomyEnabled(state) && newEconomyStatus) {
-        if (shouldUpdateEconomy(nextTurnCount)) {
-          const prevStatus = newEconomyStatus;
-          newEconomyStatus = transitionEconomy(
-            newEconomyStatus,
-            getSecureRandom(),
-          );
-          // 金融危機に突入した場合: 株式機能 ON のときだけ株価暴落をアナウンスする。
-          // 暴落自体は景気乗数（crisis=0.4 倍）として実効株価に反映され、
-          // 景気回復とともに自動的に元の水準へ戻る。
-          // 株式機能 OFF のときは存在しない株価暴落をアナウンスしないよう、汎用文言にする。
-          if (newEconomyStatus === 'crisis' && prevStatus !== 'crisis') {
-            economyMessage = isStocksEnabled(state)
-              ? ' ⚠️金融危機！株価が暴落したよ！'
-              : ' ⚠️金融危機！景気が急変したよ！';
-          } else if (newEconomyStatus !== prevStatus) {
-            const statusNames: Record<EconomyStatus, string> = {
-              boom: '好況',
-              normal: '通常',
-              recession: '不況',
-              crisis: '金融危機',
-            };
-            economyMessage = ` 📊景気が${statusNames[newEconomyStatus]}になったよ！`;
-          }
-        }
-      }
-
-      // P2-c 拡張: 保険システム（featureFlag OFF 時は完全スキップ）
-      let stateAfterInsurance = stateAfterAlt;
-      if (isInsuranceEnabled(stateAfterAlt)) {
-        stateAfterInsurance = applyInsuranceOnEndTurn(
-          stateAfterAlt,
-          nextTurnCount,
-        );
-      }
-
-      // 資産イベント（VC満期・ESG配当・保険料徴収・火災）のメッセージは
-      // ターン告知で上書きすると一度も表示されず、物件消滅などが無通知になる。
-      // 告知の前に連結して必ず表示する。
-      const eventMessages: string[] = [];
-      if (stateAfterAlt.message !== state.message) {
-        eventMessages.push(stateAfterAlt.message);
-      }
-      if (stateAfterInsurance.message !== stateAfterAlt.message) {
-        eventMessages.push(stateAfterInsurance.message);
-      }
-      // 行動経済学拡張: バブルの崩壊判定。turnCount を進めた後の値と、景気更新後の景気で呼ぶ。
-      // 機能 OFF のときはキーも付けず、状態を既存挙動と同一に保つ。
-      let biasPatch: { behavioralBias: BehavioralBiasState } | null = null;
-      if (isBehavioralBiasActive(state.features)) {
-        const advanced = advanceBiasTurn(
-          state.behavioralBias ?? createInitialBiasState(),
-          nextTurnCount,
-          isMacroEconomyEnabled(state) ? newEconomyStatus : undefined,
-        );
-        biasPatch = { behavioralBias: advanced.state };
-        for (const ev of advanced.events) eventMessages.push(ev.message);
-      }
+      const {
+        state: nextState,
+        eventMessages,
+        economyMessage,
+      } = advanceTurn(state);
+      const nextPlayer = getCurrentPlayer(nextState);
       const turnAnnouncement =
         (nextPlayer.inJail
           ? `${nextPlayer.name}のばんだよ！刑務所にいるよ`
@@ -1842,14 +1886,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         economyMessage;
 
       return {
-        ...stateAfterInsurance,
-        currentPlayerIndex: nextIndex,
-        turnPhase: 'roll',
-        turnCount: nextTurnCount,
-        dice: { values: [1, 1], doubles: 0, rolled: false },
-        economyStatus: newEconomyStatus,
-        stockMarket: newStockMarket,
-        ...(biasPatch ?? {}),
+        ...nextState,
         message: [...eventMessages, turnAnnouncement].join(' '),
       };
     }

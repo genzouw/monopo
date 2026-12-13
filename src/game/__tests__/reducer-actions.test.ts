@@ -1298,6 +1298,8 @@ describe('所持金マイナス時のフェーズ遷移', () => {
     expect(next.phase).toBe('playing');
     expect(next.currentPlayerIndex).toBe(2);
     expect(next.turnPhase).toBe('roll');
+    // 破産した 2 人分の手番を数える
+    expect(next.turnCount).toBe(2);
   });
 
   it('手番が移った先が所持金マイナスで物件を持っていれば、強制売却から始まる', () => {
@@ -1316,6 +1318,36 @@ describe('所持金マイナス時のフェーズ遷移', () => {
     const next = gameReducer(state, { type: 'CLOSE_BUILD_DIALOG' });
     expect(next.currentPlayerIndex).toBe(1);
     expect(next.turnPhase).toBe('forceSell');
+  });
+
+  it('自動破産した手番も数え、出目を戻す前に資産イベントを適用する', () => {
+    let state = startedGame(3);
+    state = {
+      ...state,
+      features: { ...state.features, altAssets: true },
+      turnCount: 9,
+      players: state.players.map((p) => {
+        if (p.id === 'player-0') return { ...p, money: -100, properties: [] };
+        if (p.id === 'player-1') {
+          return {
+            ...p,
+            money: 500,
+            esgHoldings: [{ amount: 1000, investedTurn: 0 }],
+            vcInvestments: [{ amount: 100, investedTurn: 0 }],
+          };
+        }
+        return p;
+      }),
+      dice: { values: [3, 4], doubles: 0, rolled: true },
+      turnPhase: 'build',
+    };
+    const next = gameReducer(state, { type: 'CLOSE_BUILD_DIALOG' });
+    expect(next.turnCount).toBe(10);
+    // 500 + ESG 配当 50 + VC の払戻 150（出目の合計 7）
+    expect(next.players[1]?.money).toBe(700);
+    expect(next.message).toContain('プレイヤー1ははさんしたよ…');
+    expect(next.message).toContain('配当金$50');
+    expect(next.message).toContain('$150を受け取りました');
   });
 
   it('破産者が手番のまま保存されたゲームは、ゾロ目でも END_TURN で次の手番に移る', () => {
