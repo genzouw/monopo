@@ -8,11 +8,13 @@ on:
     branches: [main, master]
     paths:
       - '.github/workflows/**'
+      - '.github/actions/**'
       - '.github/actionlint*'
   pull_request:
     branches: [main, master]
     paths:
       - '.github/workflows/**'
+      - '.github/actions/**'
       - '.github/actionlint*'
   schedule:
     # 毎週火曜 09:07 JST (= 火曜 00:07 UTC) に定期監査（毎時 00 分の高負荷を避けて 7 分にずらす）
