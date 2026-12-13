@@ -136,7 +136,7 @@ AI・自動化トレンドダイジェストを生成する `.github/workflows/a
 ## 新規: Code Review AI の設定
 
 GitHub Marketplace の [Code Review AI](https://github.com/marketplace/code-review-ai) を利用した、AIによるプルリクエストの自動レビュー・品質向上ツールを導入しました。
-このツールは、Pull Request の差分に対して潜在的な問題の検出し、修正案を提示します（リポジトリ全体を読み込む `contents` 権限は要求しません）。
+このツールは、Pull Request の差分に対して潜在的な問題を検出し、修正案を提示します（リポジトリ全体を読み込む `contents` 権限は要求しません）。
 
 1. **GitHub App のインストール (必須)**
    - [Code Review AI ページ](https://github.com/marketplace/code-review-ai) から対象リポジトリへ GitHub App としてインストールしてください。
