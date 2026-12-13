@@ -641,11 +641,16 @@ function applyCardEffect(state: GameState, card: Card): GameState {
 
     case 'moneyFromPlayers': {
       const amount = action.amount; // positive = receive, negative = pay each player
+      // 破産したプレイヤーはゲームから外れているため、受け取り・支払いの相手に数えない
+      const otherActiveCount = state.players.filter(
+        (p) => p.id !== player.id && !p.isBankrupt,
+      ).length;
       if (amount > 0) {
         // receive from each player
-        const total = amount * (state.players.length - 1);
+        const total = amount * otherActiveCount;
         const newPlayers = state.players.map((p) => {
           if (p.id === player.id) return { ...p, money: p.money + total };
+          if (p.isBankrupt) return p;
           return { ...p, money: p.money - amount };
         });
         return {
@@ -661,8 +666,9 @@ function applyCardEffect(state: GameState, card: Card): GameState {
           if (p.id === player.id)
             return {
               ...p,
-              money: p.money - payAmount * (state.players.length - 1),
+              money: p.money - payAmount * otherActiveCount,
             };
+          if (p.isBankrupt) return p;
           return { ...p, money: p.money + payAmount };
         });
         return {

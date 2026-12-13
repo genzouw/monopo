@@ -101,6 +101,8 @@ function expectInvariants(state: GameState): void {
     expect(Number.isInteger(player.position)).toBe(true);
     expect(player.position).toBeGreaterThanOrEqual(0);
     expect(player.position).toBeLessThan(state.board.length);
+    // 破産したプレイヤーはゲームから外れ、以降の受け取り・支払いで所持金が動かない
+    if (player.isBankrupt) expect(player.money).toBe(0);
   }
 }
 
