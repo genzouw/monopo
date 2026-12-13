@@ -2226,7 +2226,15 @@ function createCryptoSeed(): number {
 }
 
 // ── P3 ヘルパー: END_TURN 時の新アセットクラス処理 ──
-// 暗号資産価格更新・VC満期判定・ESG配当支払いを一括処理する純粋関数。
+/**
+ * END_TURN 時に、暗号資産の価格更新・VC の満期判定・ESG の配当支払いをまとめて行う。
+ * 状態にシードが無いときは新しく作って保存するため、その場合だけ結果が乱数に依存する。
+ *
+ * @param state - 現在のゲーム状態
+ * @param nextTurnCount - 次のターン番号
+ * @param diceSum - このターンのサイコロの合計（VC の満期判定に使う）
+ * @returns 更新後のゲーム状態。変更が無ければ `state` をそのまま返す
+ */
 function applyAltAssetsEndTurn(
   state: GameState,
   nextTurnCount: number,

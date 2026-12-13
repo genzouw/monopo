@@ -14,9 +14,18 @@ export const CRYPTO_MAX_RATIO = 10.0; // 初期価格の 1000%
 // ゲームごとのシード（GameState.cryptoSeed）が取る値の上限。mulberry32 のシードと同じ 32 ビット符号なし整数
 export const CRYPTO_SEED_MAX = 0xffff_ffff;
 
-// ゲームごとのシード・ターン番号・プレイヤー ID を組み合わせたシードで、次の価格を計算する。
-// 同じゲームの中では値動きが再現され、ゲームが変わればシードが変わるため値動きも変わる。
-// new_price = current_price * exp(drift + σ * Z), Z ~ N(0,1)
+/**
+ * ゲームごとのシード・ターン番号・プレイヤー ID を組み合わせたシードで、次の価格を計算する。
+ * 同じゲームの中では値動きが再現され、ゲームが変わればシードが変わるため値動きも変わる。
+ * new_price = current_price * exp(drift + σ * Z), Z ~ N(0,1)
+ *
+ * @param currentPrice - 現在の価格
+ * @param initialPrice - 購入時の価格（上下限の基準）
+ * @param turn - 次のターン番号
+ * @param playerId - 保有者のプレイヤー ID
+ * @param gameSeed - ゲームごとのシード（`GameState.cryptoSeed`）
+ * @returns 上下限で丸めた次の価格
+ */
 export function calculateNextCryptoPrice(
   currentPrice: number,
   initialPrice: number,
