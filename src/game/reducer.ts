@@ -2386,7 +2386,7 @@ function nextAuctionPlayer(state: GameState, auction: AuctionState): number {
   return next;
 }
 
-// ── P3 ヘルパー: END_TURN 時の新アセットクラス処理 ──
+// ── P3 ヘルパー: 手番終了時の新アセットクラス処理 ──
 
 /**
  * 暗号資産の価格を更新する。
@@ -2523,7 +2523,7 @@ function applyAltAssetsEndTurn(
   };
 }
 
-// ── P2-c ヘルパー: END_TURN 時の保険処理 ──
+// ── P2-c ヘルパー: 手番終了時の保険処理 ──
 // 1. 10ターン節目なら加入中物件の保険料を徴収
 // 2. 全プレイヤーの物件に対して火災チェック（2%）
 // 発火した物件は消滅し、保険あり→評価額返金、なし→スクラップ分返金
