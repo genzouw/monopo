@@ -792,7 +792,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
   if (result.turnPhase === 'auction') return result;
 
   // 通常時の所持金マイナスチェック
-  return checkNegativeMoney(result);
+  const settled = checkNegativeMoney(result);
+
+  // 手番終了の直後に移った先の負債処理が走ると、案内の上書きで資産イベントと景気の通知が消えるため、前に残す
+  if (action.type === 'END_TURN' && settled !== result) {
+    return {
+      ...settled,
+      message: [result.message, settled.message].filter(Boolean).join(' '),
+    };
+  }
+  return settled;
 }
 
 function gameReducerInner(state: GameState, action: GameAction): GameState {
@@ -1804,11 +1813,14 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         biasPatch = { behavioralBias: advanced.state };
         for (const ev of advanced.events) eventMessages.push(ev.message);
       }
-      const turnAnnouncement =
-        (nextPlayer.inJail
+      // 移った先が所持金マイナスなら直後の負債処理が案内を出すため、実行できない操作を勧める告知は付けない
+      const isNextPlayerInDebt =
+        getPlayerAt(stateAfterInsurance.players, nextIndex).money < 0;
+      const turnAnnouncement = isNextPlayerInDebt
+        ? ''
+        : nextPlayer.inJail
           ? `${nextPlayer.name}のばんだよ！刑務所にいるよ`
-          : `${nextPlayer.name}のばんだよ！サイコロをふろう！`) +
-        economyMessage;
+          : `${nextPlayer.name}のばんだよ！サイコロをふろう！`;
 
       return {
         ...stateAfterInsurance,
@@ -1819,7 +1831,9 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         economyStatus: newEconomyStatus,
         stockMarket: newStockMarket,
         ...(biasPatch ?? {}),
-        message: [...eventMessages, turnAnnouncement].join(' '),
+        message: [...eventMessages, turnAnnouncement, economyMessage.trim()]
+          .filter(Boolean)
+          .join(' '),
       };
     }
 
