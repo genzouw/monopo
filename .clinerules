@@ -64,7 +64,7 @@
 - PR Labeler (`actions/labeler`) を用いて、変更されたファイルパスに基づいて自動的にPRにラベルを付与する自動化を導入しています。これはパブリックリポジトリで無料で利用可能です。
 - GitHub ActionsのCI/CDワークフローでは、`actions/setup-node` の代わりに `oven-sh/setup-bun` を利用して環境を構築してください。
 - 乱数生成に依存するテストを作成または更新する際は、`Math.random()` の代わりに `src/game/random.ts` の `getSecureRandomInt` をモックしてください。
-- GitHub Actions ワークフロー（`.github/workflows/**`）で外部 Action を参照する際は、必ず 40 桁のコミット SHA でピン留めし、可変ブランチ参照（`@main` / `@master` / `@develop` / `@trunk` / `@HEAD` 等）は使用しないでください。バージョン名は SHA の隣に行末コメントで併記してください（例: `uses: owner/repo@<40桁SHA> # v1.2.3`）。リポジトリリネームによる参照解決失敗（`startup_failure`）や、上流の不意な破壊的変更の取り込みを防ぐためです。既存の Action を更新する際は、コミット SHA とコメントを同時に書き換えてください。なお禁止対象のブランチ名一覧は `.github/workflows/actionlint.yml` の CI ガードと同期しているため、ガード側を更新した際は本ガイドラインも併せて更新してください。
+- GitHub Actions ワークフロー（`.github/workflows/**`）で外部 Action を参照する際は、必ず 40 桁のコミット SHA でピン留めし、可変ブランチ参照（`@main` / `@master` / `@develop` / `@trunk` / `@HEAD` 等）は使用しないでください。バージョン名は SHA の隣に行末コメントで併記してください（例: `uses: owner/repo@<40桁SHA> # v1.2.3`）。リポジトリリネームによる参照解決失敗（`startup_failure`）や、上流の不意な破壊的変更の取り込みを防ぐためです。既存の Action を更新する際は、コミット SHA とコメントを同時に書き換えてください。この規則は、CI の reusable workflow（`genzouw/ci-workflows` の `.github/workflows/actionlint.yml`）が検査します。本リポジトリの `.github/workflows/actionlint.yml` は、それを呼び出すだけです。検査は `.github/workflows` と `.github/actions` の `uses:` のうち、`@` の後ろが 40 桁のコミット SHA でない参照をすべて拒否します。ブランチ名の一覧は持たないため、上に挙げたブランチ名に限らず、タグ参照（`@v4` など）も拒否されます。
 
 ## ツール・拡張機能
 
@@ -72,7 +72,7 @@
 
 - ローカルAIエージェントやAI-native IDE（Windsurf, Trae, Aider, Cline, Roo Code, Continue.devなど）を利用する際は、リポジトリ固有のルールを遵守し、作業ディレクトリ（`.aider*`、`.continue/`、`.windsurf`、`.roo/`、`.trae/` など）をコミットしないように注意してください。
 - 本リポジトリには過去に GitHub Models (gpt-4o-mini) を利用した自作の AI PR Reviewer を試験導入していましたが、**現在は稼働していません。**
-  - ⚠️ **本節の GitHub Models 依存ワークフローは上記「最重要原則」に適合していません。** GitHub Models は 2026-07-30 に[提供終了](https://github.blog/changelog/2026-07-30-github-models-is-now-retired/)しており推論 API 自体が存在しません。また `TAVILY_API_KEY` は従量課金の検索 API キーであり CI 組み込みは禁止です。**このワークフローは実行禁止・廃止済みであり、再開・移行・再導入してはいけません**（撤去は別 PR で対応予定）。
+  - ⚠️ **本節の GitHub Models 依存ワークフローは上記「最重要原則」に適合していません。** GitHub Models は 2026-07-30 に[提供終了](https://github.blog/changelog/2026-07-30-github-models-is-now-retired/)しており推論 API 自体が存在しません。また `TAVILY_API_KEY` は従量課金の検索 API キーであり CI 組み込みは禁止です。**このワークフローは実行禁止・廃止済みであり、再開・移行・再導入してはいけません**。ワークフローのファイルは `.github/workflows/` から削除済みです。
 - **禁止**: AI ニュース・技術トレンド情報そのものを Issue 化すること、およびニュース・記事を定期収集して Issue・PR として投稿する仕組み（スクリプト・ワークフロー・スケジュールタスク）の追加。#889 で削除済みの AI ニュース収集ワークフローを、定期実行エージェントが再導入する PR が繰り返し作られたためです。
   - **許可**: ニュースを調査の参考にして、使えそうな TIPS を抽出し、採用した具体的な改善（設定・ツールの見直し）だけを PR にすること。PR 本文に記事の一覧や要約を載せないでください。
 - 最新のAIエージェント（GitHub Copilot Agent, GPT-5.5, Claude 3.7, DeepSeek-R1 連携等）を利用する際は、生成されたコードのセキュリティリスク（機密情報の出力やインジェクション脆弱性）をローカルで必ず検証し、自動レビューツールとの多層的なチェックを行ってください。
