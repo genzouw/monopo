@@ -319,6 +319,111 @@ function checkWinner(players: Player[]): string | null {
 }
 
 /**
+ * 景気が切り替わったときに手番の告知へ添えるメッセージを返す。
+ *
+ * @param state - 株式機能の有無を判定する状態
+ * @param prevStatus - 切り替え前の景気
+ * @param newStatus - 切り替え後の景気
+ * @returns 景気が変わらなければ空文字
+ */
+function economyChangeMessage(
+  state: GameState,
+  prevStatus: EconomyStatus,
+  newStatus: EconomyStatus,
+): string {
+  if (newStatus === prevStatus) return '';
+  // 金融危機に突入した場合: 株式機能 ON のときだけ株価暴落をアナウンスする。
+  // 暴落自体は景気乗数（crisis=0.4 倍）として実効株価に反映され、
+  // 景気回復とともに自動的に元の水準へ戻る。
+  // 株式機能 OFF のときは存在しない株価暴落をアナウンスしないよう、汎用文言にする。
+  if (newStatus === 'crisis') {
+    return isStocksEnabled(state)
+      ? ' ⚠️金融危機！株価が暴落したよ！'
+      : ' ⚠️金融危機！景気が急変したよ！';
+  }
+  const statusNames: Record<EconomyStatus, string> = {
+    boom: '好況',
+    normal: '通常',
+    recession: '不況',
+    crisis: '金融危機',
+  };
+  return ` 📊景気が${statusNames[newStatus]}になったよ！`;
+}
+
+/**
+ * P2-a 拡張: 景気サイクルを更新する。
+ * 株価は景気の影響を受けない基準価格として保持し、実効価格は売買・表示時に
+ * getEffectiveStockPrice で景気乗数を掛けて算出する。よって景気遷移で
+ * stockMarket 自体を書き換えることはない（不況→回復で実効株価が自動回復する）。
+ *
+ * @param state - 手番終了前の状態
+ * @param nextTurnCount - 進めた後の手番数
+ * @returns 更新後の景気と、手番の告知へ添えるメッセージ
+ */
+function advanceEconomy(
+  state: GameState,
+  nextTurnCount: number,
+): { economyStatus: GameState['economyStatus']; economyMessage: string } {
+  const prevStatus = state.economyStatus;
+  if (
+    !isMacroEconomyEnabled(state) ||
+    !prevStatus ||
+    !shouldUpdateEconomy(nextTurnCount)
+  ) {
+    return { economyStatus: prevStatus, economyMessage: '' };
+  }
+  const economyStatus = transitionEconomy(prevStatus, getSecureRandom());
+  return {
+    economyStatus,
+    economyMessage: economyChangeMessage(state, prevStatus, economyStatus),
+  };
+}
+
+/**
+ * 行動経済学拡張: バブルの崩壊判定。
+ *
+ * @param state - 手番終了前の状態
+ * @param nextTurnCount - 進めた後の手番数
+ * @param economyStatus - 景気更新後の景気
+ * @returns 状態へ反映する差分とイベントのメッセージ。
+ *   機能 OFF のときはキーも付けず、状態を既存挙動と同一に保つ
+ */
+function advanceBehavioralBias(
+  state: GameState,
+  nextTurnCount: number,
+  economyStatus: GameState['economyStatus'],
+): {
+  patch: { behavioralBias?: BehavioralBiasState };
+  messages: string[];
+} {
+  if (!isBehavioralBiasActive(state.features)) {
+    return { patch: {}, messages: [] };
+  }
+  const advanced = advanceBiasTurn(
+    state.behavioralBias ?? createInitialBiasState(),
+    nextTurnCount,
+    isMacroEconomyEnabled(state) ? economyStatus : undefined,
+  );
+  return {
+    patch: { behavioralBias: advanced.state },
+    messages: advanced.events.map((ev) => ev.message),
+  };
+}
+
+/**
+ * 適用した順の状態を比べて、書き換わったメッセージを集める。
+ *
+ * @param states - 手番終了時の処理を適用した順の状態
+ * @returns 直前の状態から変わったメッセージ
+ */
+function changedMessages(states: GameState[]): string[] {
+  return states
+    .slice(1)
+    .filter((next, i) => next.message !== states[i]?.message)
+    .map((next) => next.message);
+}
+
+/**
  * 手番を 1 つ数えて手番終了時の処理（資産イベント・景気・保険・行動バイアス）を適用し、
  * 次の破産していないプレイヤーの手番をさいころを振る前から始める。
  * VC の精算は出目の合計を使うため、出目を戻すのは処理の後にする。
@@ -334,82 +439,36 @@ function advanceTurn(state: GameState): {
   economyMessage: string;
 } {
   const nextTurnCount = (state.turnCount ?? 0) + 1;
-  // 振る前の出目は初期値のままなので、VC の精算には使わない
-  const diceSum = state.dice.rolled
-    ? state.dice.values[0] + state.dice.values[1]
-    : null;
-
   // P3 拡張: 新アセットクラスの処理
-  let stateAfterAlt = state;
-  if (state.features?.altAssets) {
-    stateAfterAlt = applyAltAssetsEndTurn(state, nextTurnCount, diceSum);
-  }
+  const stateAfterAlt = state.features?.altAssets
+    ? applyAltAssetsEndTurn(state, nextTurnCount)
+    : state;
 
   const nextIndex = nextActivePlayer(
     stateAfterAlt.players,
     stateAfterAlt.currentPlayerIndex,
   );
 
-  // P2-a 拡張: 景気サイクル更新
-  let newEconomyStatus = state.economyStatus;
-  // 株価は景気の影響を受けない基準価格として保持し、実効価格は売買・表示時に
-  // getEffectiveStockPrice で景気乗数を掛けて算出する。よって景気遷移で
-  // stockMarket 自体を書き換えることはない（不況→回復で実効株価が自動回復する）。
-  const newStockMarket = state.stockMarket;
-  let economyMessage = '';
-
-  if (isMacroEconomyEnabled(state) && newEconomyStatus) {
-    if (shouldUpdateEconomy(nextTurnCount)) {
-      const prevStatus = newEconomyStatus;
-      newEconomyStatus = transitionEconomy(newEconomyStatus, getSecureRandom());
-      // 金融危機に突入した場合: 株式機能 ON のときだけ株価暴落をアナウンスする。
-      // 暴落自体は景気乗数（crisis=0.4 倍）として実効株価に反映され、
-      // 景気回復とともに自動的に元の水準へ戻る。
-      // 株式機能 OFF のときは存在しない株価暴落をアナウンスしないよう、汎用文言にする。
-      if (newEconomyStatus === 'crisis' && prevStatus !== 'crisis') {
-        economyMessage = isStocksEnabled(state)
-          ? ' ⚠️金融危機！株価が暴落したよ！'
-          : ' ⚠️金融危機！景気が急変したよ！';
-      } else if (newEconomyStatus !== prevStatus) {
-        const statusNames: Record<EconomyStatus, string> = {
-          boom: '好況',
-          normal: '通常',
-          recession: '不況',
-          crisis: '金融危機',
-        };
-        economyMessage = ` 📊景気が${statusNames[newEconomyStatus]}になったよ！`;
-      }
-    }
-  }
+  const { economyStatus, economyMessage } = advanceEconomy(
+    state,
+    nextTurnCount,
+  );
 
   // P2-c 拡張: 保険システム（featureFlag OFF 時は完全スキップ）
-  let stateAfterInsurance = stateAfterAlt;
-  if (isInsuranceEnabled(stateAfterAlt)) {
-    stateAfterInsurance = applyInsuranceOnEndTurn(stateAfterAlt, nextTurnCount);
-  }
+  const stateAfterInsurance = isInsuranceEnabled(stateAfterAlt)
+    ? applyInsuranceOnEndTurn(stateAfterAlt, nextTurnCount)
+    : stateAfterAlt;
+
+  // turnCount を進めた後の値と、景気更新後の景気で呼ぶ
+  const bias = advanceBehavioralBias(state, nextTurnCount, economyStatus);
 
   // 資産イベント（VC満期・ESG配当・保険料徴収・火災）のメッセージは
   // ターン告知で上書きすると一度も表示されず、物件消滅などが無通知になる。
   // 告知の前に連結して必ず表示する。
-  const eventMessages: string[] = [];
-  if (stateAfterAlt.message !== state.message) {
-    eventMessages.push(stateAfterAlt.message);
-  }
-  if (stateAfterInsurance.message !== stateAfterAlt.message) {
-    eventMessages.push(stateAfterInsurance.message);
-  }
-  // 行動経済学拡張: バブルの崩壊判定。turnCount を進めた後の値と、景気更新後の景気で呼ぶ。
-  // 機能 OFF のときはキーも付けず、状態を既存挙動と同一に保つ。
-  let biasPatch: { behavioralBias: BehavioralBiasState } | null = null;
-  if (isBehavioralBiasActive(state.features)) {
-    const advanced = advanceBiasTurn(
-      state.behavioralBias ?? createInitialBiasState(),
-      nextTurnCount,
-      isMacroEconomyEnabled(state) ? newEconomyStatus : undefined,
-    );
-    biasPatch = { behavioralBias: advanced.state };
-    for (const ev of advanced.events) eventMessages.push(ev.message);
-  }
+  const eventMessages = [
+    ...changedMessages([state, stateAfterAlt, stateAfterInsurance]),
+    ...bias.messages,
+  ];
 
   return {
     state: {
@@ -418,9 +477,8 @@ function advanceTurn(state: GameState): {
       turnPhase: 'roll',
       turnCount: nextTurnCount,
       dice: { values: [1, 1], doubles: 0, rolled: false },
-      economyStatus: newEconomyStatus,
-      stockMarket: newStockMarket,
-      ...(biasPatch ?? {}),
+      economyStatus,
+      ...bias.patch,
     },
     eventMessages,
     economyMessage,
@@ -2307,97 +2365,132 @@ function nextAuctionPlayer(state: GameState, auction: AuctionState): number {
 }
 
 // ── P3 ヘルパー: END_TURN 時の新アセットクラス処理 ──
-// 暗号資産価格更新・VC満期判定・ESG配当支払いを一括処理する純粋関数。
+
+/**
+ * 暗号資産の価格を更新する。
+ *
+ * @param player - 更新前のプレイヤー
+ * @param nextTurnCount - 進めた後の手番数
+ * @returns 価格が変わらなければ同じ参照のプレイヤー
+ */
+function updateCryptoPrice(player: Player, nextTurnCount: number): Player {
+  const holding = player.cryptoHolding;
+  if (!holding) return player;
+  const newPrice = calculateNextCryptoPrice(
+    holding.currentPrice,
+    holding.initialPrice,
+    nextTurnCount,
+    player.id,
+  );
+  if (newPrice === holding.currentPrice) return player;
+  return { ...player, cryptoHolding: { ...holding, currentPrice: newPrice } };
+}
+
+/**
+ * 満期を迎えた VC 投資の結果を表す文言を返す。
+ *
+ * @param result - 精算結果
+ * @param amount - 投資額
+ * @returns 表示用の結果
+ */
+function vcResultText(
+  result: ReturnType<typeof resolveVCInvestment>,
+  amount: number,
+): string {
+  if (result.type === 'unicorn') return '大成功（10倍）';
+  if (result.type === 'bankrupt') return '倒産（全額消失）';
+  return result.payout > amount ? '一部回収（+50%）' : '一部回収（-50%）';
+}
+
+/**
+ * 満期を迎えた VC 投資を精算し、結果のメッセージを `messages` に追加する。
+ *
+ * @param player - 精算前のプレイヤー
+ * @param nextTurnCount - 進めた後の手番数
+ * @param diceSum - 出目の合計。さいころを振っていない手番は null
+ * @param messages - メッセージの追加先
+ * @returns 精算がなければ同じ参照のプレイヤー
+ */
+function settleVCInvestments(
+  player: Player,
+  nextTurnCount: number,
+  diceSum: number | null,
+  messages: string[],
+): Player {
+  if (diceSum === null) return player;
+  const investments = player.vcInvestments ?? [];
+  const matured = investments.filter((vc) => isVCMatured(vc, nextTurnCount));
+  if (matured.length === 0) return player;
+
+  let totalPayout = 0;
+  for (const vc of matured) {
+    const result = resolveVCInvestment(vc.amount, diceSum);
+    totalPayout += result.payout;
+    messages.push(
+      `${player.name}のVC投資が満期を迎え、${vcResultText(result, vc.amount)}で$${result.payout}を受け取りました。`,
+    );
+  }
+  const remaining = investments.filter((vc) => !matured.includes(vc));
+  return {
+    ...player,
+    money: player.money + totalPayout,
+    vcInvestments: remaining.length > 0 ? remaining : undefined,
+  };
+}
+
+/**
+ * ESG 配当（購入から ESG_DIVIDEND_INTERVAL ターンごと）を支払い、
+ * メッセージを `messages` に追加する。
+ *
+ * @param player - 支払い前のプレイヤー
+ * @param nextTurnCount - 進めた後の手番数
+ * @param messages - メッセージの追加先
+ * @returns 配当がなければ同じ参照のプレイヤー
+ */
+function payESGDividends(
+  player: Player,
+  nextTurnCount: number,
+  messages: string[],
+): Player {
+  const dividendTotal = (player.esgHoldings ?? [])
+    .filter((h) => isESGDividendTurn(nextTurnCount - h.investedTurn))
+    .reduce((sum, h) => sum + calculateESGDividend(h), 0);
+  if (dividendTotal <= 0) return player;
+  messages.push(
+    `${player.name}にESG投資の配当金$${dividendTotal}が支払われました。`,
+  );
+  return { ...player, money: player.money + dividendTotal };
+}
+
+/**
+ * 暗号資産価格更新・VC満期判定・ESG配当支払いを一括処理する。
+ *
+ * @param state - 締めくくる手番の出目を持った状態
+ * @param nextTurnCount - 進めた後の手番数
+ * @returns 変化がなければ同じ参照の状態
+ */
 function applyAltAssetsEndTurn(
   state: GameState,
   nextTurnCount: number,
-  diceSum: number | null,
 ): GameState {
+  // 振る前の出目は初期値のままなので、VC の精算には使わない
+  const diceSum = state.dice.rolled
+    ? state.dice.values[0] + state.dice.values[1]
+    : null;
   const messages: string[] = [];
-  let playersChanged = false;
 
   const players = state.players.map((p) => {
     if (p.isBankrupt) return p;
-    let updated = p;
-    let playerChanged = false;
-
-    // 暗号資産価格の更新
-    if (p.cryptoHolding) {
-      const newPrice = calculateNextCryptoPrice(
-        p.cryptoHolding.currentPrice,
-        p.cryptoHolding.initialPrice,
-        nextTurnCount,
-        p.id,
-      );
-      if (p.cryptoHolding && newPrice !== p.cryptoHolding.currentPrice) {
-        updated = { ...p };
-        playerChanged = true;
-        updated.cryptoHolding = {
-          ...p.cryptoHolding,
-          currentPrice: newPrice,
-        };
-      }
-    }
-
-    // VC 満期チェックと精算
-    if (updated.vcInvestments && updated.vcInvestments.length > 0) {
-      let totalPayout = 0;
-      const remaining: VCInvestment[] = [];
-      let maturedCount = 0;
-      for (const vc of updated.vcInvestments) {
-        if (diceSum !== null && isVCMatured(vc, nextTurnCount)) {
-          maturedCount++;
-          const res = resolveVCInvestment(vc.amount, diceSum);
-          totalPayout += res.payout;
-          const resultText =
-            res.type === 'unicorn'
-              ? '大成功（10倍）'
-              : res.type === 'bankrupt'
-                ? '倒産（全額消失）'
-                : res.payout > vc.amount
-                  ? '一部回収（+50%）'
-                  : '一部回収（-50%）';
-          messages.push(
-            `${p.name}のVC投資が満期を迎え、${resultText}で$${res.payout}を受け取りました。`,
-          );
-        } else {
-          remaining.push(vc);
-        }
-      }
-      if (maturedCount > 0) {
-        if (!playerChanged) {
-          updated = { ...p };
-          playerChanged = true;
-        }
-        updated.money += totalPayout;
-        updated.vcInvestments = remaining.length > 0 ? remaining : undefined;
-      }
-    }
-
-    // ESG 配当（購入から ESG_DIVIDEND_INTERVAL ターンごと）
-    if (updated.esgHoldings && updated.esgHoldings.length > 0) {
-      const dividendTotal = updated.esgHoldings.reduce((sum, h) => {
-        const turnsHeld = nextTurnCount - h.investedTurn;
-        if (isESGDividendTurn(turnsHeld)) {
-          return sum + calculateESGDividend(h);
-        }
-        return sum;
-      }, 0);
-      if (dividendTotal > 0) {
-        if (!playerChanged) {
-          updated = { ...p };
-          playerChanged = true;
-        }
-        updated.money += dividendTotal;
-        messages.push(
-          `${p.name}にESG投資の配当金$${dividendTotal}が支払われました。`,
-        );
-      }
-    }
-
-    if (playerChanged) playersChanged = true;
-    return updated;
+    const priced = updateCryptoPrice(p, nextTurnCount);
+    const settled = settleVCInvestments(
+      priced,
+      nextTurnCount,
+      diceSum,
+      messages,
+    );
+    return payESGDividends(settled, nextTurnCount, messages);
   });
+  const playersChanged = players.some((p, i) => p !== state.players[i]);
 
   if (!playersChanged && messages.length === 0) return state;
 
