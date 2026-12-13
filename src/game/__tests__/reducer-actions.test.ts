@@ -1565,6 +1565,35 @@ describe('所持金マイナス時のフェーズ遷移', () => {
     },
   );
 
+  it('再開で移った先が強制売却に入っても、破産と資産イベントの通知を残す', () => {
+    const state = withPropertyOwner(
+      savedWithBankruptTurn(3, 'roll'),
+      'mediterranean',
+      'player-1',
+    );
+    const next = gameReducer(createInitialGameState(), {
+      type: 'RESUME_GAME',
+      savedState: {
+        ...state,
+        features: { ...state.features, altAssets: true },
+        turnCount: 9,
+        players: state.players.map((p) => {
+          if (p.id === 'player-1') {
+            return { ...p, money: -100, properties: ['mediterranean'] };
+          }
+          if (p.id === 'player-2') {
+            return { ...p, esgHoldings: [{ amount: 1000, investedTurn: 0 }] };
+          }
+          return p;
+        }),
+      },
+    });
+    expect(next.turnPhase).toBe('forceSell');
+    expect(next.message).toContain('プレイヤー1ははさんしたよ…');
+    expect(next.message).toContain('配当金$50');
+    expect(next.message).toContain('プレイヤー2のおかねがマイナスだよ！');
+  });
+
   it('破産者が手番のまま保存され、残りが 1 人なら、再開するとその人の勝ちになる', () => {
     const next = gameReducer(createInitialGameState(), {
       type: 'RESUME_GAME',

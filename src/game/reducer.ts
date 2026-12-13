@@ -490,6 +490,7 @@ function advanceTurn(state: GameState): {
  * 勝者が決まらなければ、破産者の手番も 1 つ数えて手番終了時の処理を適用してから、
  * 次の破産していないプレイヤーの手番をさいころを振る前から始める。
  * 破産したプレイヤーのゾロ目の回数は持ち越さないため、破産者に手番が戻ることはない。
+ * 手番が移った先にも所持金マイナスの判定を当て、案内が出る場合も破産と手番終了時の通知を残す。
  *
  * @param state - 破産を反映する前の状態
  * @param players - 破産を反映したプレイヤー一覧
@@ -527,12 +528,18 @@ function passTurnAfterBankruptcy(
     economyMessage,
   } = advanceTurn(bankrupted);
 
-  return {
+  const passed: GameState = {
     ...nextState,
     message:
       [`${bankruptName}ははさんしたよ…`, ...eventMessages].join(' ') +
       economyMessage,
   };
+  // 手番以外のプレイヤーもカードの支払いで所持金がマイナスになるため、移った先も判定する。
+  // 再帰のたびに破産していないプレイヤーが減り、勝者が決まると判定に進まないので止まる
+  const settled = checkNegativeMoney(passed);
+  if (settled === passed) return passed;
+  // 移った先の案内で上書きすると、確定した破産や火災などの通知が一度も表示されない
+  return { ...settled, message: `${passed.message} ${settled.message}` };
 }
 
 /**
@@ -592,17 +599,11 @@ function checkNegativeMoney(state: GameState): GameState {
     p.id === currentPlayerAfter.id ? { ...p, isBankrupt: true, money: 0 } : p,
   );
 
-  // 手番以外のプレイヤーもカードの支払いで所持金がマイナスになるため、移った先も判定する。
-  // 再帰のたびに破産していないプレイヤーが減り、勝者が決まると手番は破産者に残るので止まる
-  const passed = passTurnAfterBankruptcy(
+  return passTurnAfterBankruptcy(
     workingState,
     newPlayers,
     currentPlayerAfter.name,
   );
-  const settled = checkNegativeMoney(passed);
-  if (settled === passed) return passed;
-  // 移った先の案内で上書きすると、確定した破産や火災などの通知が一度も表示されない
-  return { ...settled, message: `${passed.message} ${settled.message}` };
 }
 
 function drawCard(
