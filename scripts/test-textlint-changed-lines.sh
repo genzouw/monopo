@@ -6,6 +6,7 @@
 # node_modules にあるものを使うため、先に bun install を済ませておく。
 #
 # 指摘の例には、行単位で判定される no-exclamation-question-mark（「！」）を使う。
+# 複数行にまたがる指摘の例には、折り返した文全体を範囲とする sentence-length を使う。
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -34,6 +35,10 @@ unset GITHUB_ACTIONS
 
 CLEAN_LINE="これは問題のない文です。"
 BAD_LINE="これは感嘆符のある文です！"
+# 2 行に折り返した 1 文。WRAPPED_TAIL では上限（150 文字）以内、WRAPPED_LONG_TAIL では上限を超える
+WRAPPED_HEAD="この文は複数行に折り返した長い文が変更した行の範囲と重なるかを確かめるための例として用意したもので、開始行から終了行までをひとつの指摘として報告するかどうかを確かめるために、文字数の上限に近い長さになるよう語句を足して"
+WRAPPED_TAIL="書いています。"
+WRAPPED_LONG_TAIL="書いていますが、二行目だけに語句を書き足して文字数の上限を大きく超えるようにしています。"
 
 # main に「既存の指摘が 1 件ある文書」を置いたリポジトリを作り、feature ブランチへ移る
 setup_repo() {
@@ -144,6 +149,16 @@ prepare_space_in_name() {
   printf '# 新規\n\n%s\n' "$BAD_LINE" >"$1/with space.md"
   commit_all "$1"
 }
+prepare_extend_wrapped_sentence_tail() {
+  # main に折り返した文を足し、feature では 2 行目（4 行目）だけを書き足して上限を超えさせる。
+  # 指摘は文の開始行（3 行目）に付くため、指摘の終了行まで見ないと変更行と重ならない
+  git -C "$1" checkout -q main
+  printf '# 見出し\n\n%s\n%s\n' "$WRAPPED_HEAD" "$WRAPPED_TAIL" >"$1/long.md"
+  commit_all "$1"
+  git -C "$1" checkout -q -B feature
+  printf '# 見出し\n\n%s\n%s\n' "$WRAPPED_HEAD" "$WRAPPED_LONG_TAIL" >"$1/long.md"
+  commit_all "$1"
+}
 prepare_broken_config() {
   # 設定が JSON として壊れていると、textlint は「No rules found」と出して終了コード 0 か 1 で終わる
   printf '{"rules": \n' >"$1/.textlintrc.json"
@@ -196,7 +211,11 @@ echo "── 10. 空白を含むファイル名 ──"
 assert_case "空白を含むファイル名" prepare_space_in_name 1 "with space.md:3:"
 
 echo ""
-echo "── 11. 異常系（0 件と区別して終了コード 2 にする） ──"
+echo "── 11. 複数行にまたがる指摘 ──"
+assert_case "折り返した文の 2 行目だけの変更" prepare_extend_wrapped_sentence_tail 1 "long.md:3:"
+
+echo ""
+echo "── 12. 異常系（0 件と区別して終了コード 2 にする） ──"
 assert_case "壊れた設定" prepare_broken_config 2 "textlint の出力を JSON として読めません"
 assert_case "解決できないベース" prepare_nothing 2 "ベースの ref を解決できません" "no-such-branch"
 # 終了コード 2 以上は、textlint の実体を差し替えて確かめる
@@ -205,7 +224,7 @@ chmod +x "$WORKDIR/textlint-exit-2"
 TEXTLINT="$WORKDIR/textlint-exit-2" assert_case "textlint の異常終了" prepare_add_bad_line 2 "textlint が異常終了しました（終了コード: 2）"
 
 echo ""
-echo "── 12. GitHub Actions のアノテーション ──"
+echo "── 13. GitHub Actions のアノテーション ──"
 case_no=$((case_no + 1))
 annotation_dir="$WORKDIR/case-$case_no"
 setup_repo "$annotation_dir"
