@@ -1360,6 +1360,39 @@ describe('所持金マイナス時のフェーズ遷移', () => {
     expect(next.message).toContain('$150を受け取りました');
   });
 
+  it('移った先が強制売却に入っても、同じアクションの破産と資産イベントの通知を残す', () => {
+    const state = withPropertyOwner(
+      startedGame(3),
+      'mediterranean',
+      'player-1',
+    );
+    const next = gameReducer(
+      {
+        ...state,
+        features: { ...state.features, altAssets: true },
+        turnCount: 9,
+        message: '直前のアクションの案内',
+        players: state.players.map((p) => {
+          if (p.id === 'player-0') return { ...p, money: -100, properties: [] };
+          if (p.id === 'player-1') {
+            return { ...p, money: -100, properties: ['mediterranean'] };
+          }
+          return {
+            ...p,
+            esgHoldings: [{ amount: 1000, investedTurn: 0 }],
+          };
+        }),
+        turnPhase: 'build',
+      },
+      { type: 'CLOSE_BUILD_DIALOG' },
+    );
+    expect(next.turnPhase).toBe('forceSell');
+    expect(next.message).toContain('プレイヤー1ははさんしたよ…');
+    expect(next.message).toContain('配当金$50');
+    expect(next.message).toContain('プレイヤー2のおかねがマイナスだよ！');
+    expect(next.message).not.toContain('直前のアクションの案内');
+  });
+
   /**
    * 3 人のゲームで player-0 を自動破産させ、手番が移った player-1 がさいころを振る前の状態を返す。
    *

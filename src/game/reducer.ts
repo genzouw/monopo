@@ -594,9 +594,15 @@ function checkNegativeMoney(state: GameState): GameState {
 
   // 手番以外のプレイヤーもカードの支払いで所持金がマイナスになるため、移った先も判定する。
   // 再帰のたびに破産していないプレイヤーが減り、勝者が決まると手番は破産者に残るので止まる
-  return checkNegativeMoney(
-    passTurnAfterBankruptcy(workingState, newPlayers, currentPlayerAfter.name),
+  const passed = passTurnAfterBankruptcy(
+    workingState,
+    newPlayers,
+    currentPlayerAfter.name,
   );
+  const settled = checkNegativeMoney(passed);
+  if (settled === passed) return passed;
+  // 移った先の案内で上書きすると、確定した破産や火災などの通知が一度も表示されない
+  return { ...settled, message: `${passed.message} ${settled.message}` };
 }
 
 function drawCard(
