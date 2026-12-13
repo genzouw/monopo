@@ -2,7 +2,13 @@ name: property-explore
 
 # fast-check のプロパティテストを、ランダムなシードと多い実行回数で定期実行する。
 # PR の CI はシード固定なので、新しい反例はこのワークフローで見つける。
-# 失敗したらログの seed を FC_SEED に渡して手元で再現する
+# 失敗したらログの seed を FC_SEED に、ここと同じ実行回数を FC_NUM_RUNS に渡して手元で再現する:
+#   FC_SEED=<ログの seed> FC_NUM_RUNS=10000 bun run test .property.test --testTimeout=120000
+#
+# 10000 回の探索は Vitest の既定のタイムアウト（5 秒）を超えるため、--testTimeout で延ばす。
+# 同期のテストは Vitest のタイムアウトでは止まらないので、FC_TIME_LIMIT_MS で fast-check の探索を打ち切る。
+# 打ち切ったときは「Property interrupted after <回数> tests」と seed を出して失敗する。
+# FC_TIME_LIMIT_MS は --testTimeout より短くし、遅くなった探索を打ち切りの失敗として報告させる
 #
 # shuffle ジョブは、テストファイルとファイル内のテストをランダムな順に実行して、
 # 実行順に依存したテスト（前のテストが残した状態に頼るテスト）を検出する。
@@ -38,7 +44,8 @@ jobs:
         env:
           FC_SEED: random
           FC_NUM_RUNS: '10000'
-        run: bun run test .property.test
+          FC_TIME_LIMIT_MS: '60000'
+        run: bun run test .property.test --testTimeout=120000
 
   shuffle:
     name: Shuffled test order

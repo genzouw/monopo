@@ -78,7 +78,7 @@ bun run typecheck
 bun run test
 ```
 
-fast-check のプロパティテストはシードを固定して実行します。定期実行（`property-explore`）が失敗したときは、ログのシードを渡すと反例を再現できます（`FC_SEED=<ログの seed> bun run test .property.test`）。
+fast-check のプロパティテストはシードを固定して実行します。定期実行（`property-explore`）が失敗したときは、ログのシードと定期実行と同じ実行回数を渡すと反例を再現できます（`FC_SEED=<ログの seed> FC_NUM_RUNS=10000 bun run test .property.test --testTimeout=120000`）。実行回数を省くと 100 回で止まり、101 回目以降で見つかった反例に届きません。
 
 すべてのチェックとテストが通過することを確認してからコミットを行ってください。
 

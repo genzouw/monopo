@@ -4,13 +4,25 @@ import { afterEach, beforeEach, vi } from 'vitest';
 
 // プロパティテストは既定でシードを固定し、結果をコミットだけで決まるようにする。
 // 定期実行（property-explore.yml）は FC_SEED=random で毎回別の入力を探索する。
-// 反例の再現は、ログのシードを FC_SEED に渡して実行する
+// 反例の再現は、ログのシードと同じ FC_NUM_RUNS を渡して実行する（回数が少ないと、後半で見つかった反例に届かない）。
+// FC_TIME_LIMIT_MS を指定すると、その時間で探索を打ち切って失敗にする。
+// 同期のテストは Vitest のタイムアウトでは止まらず、打ち切らないと遅くなった探索がジョブのタイムアウトまで続くため
 const seed = import.meta.env.FC_SEED as string | undefined;
 const numRuns = import.meta.env.FC_NUM_RUNS as string | undefined;
+const timeLimit = import.meta.env.FC_TIME_LIMIT_MS as string | undefined;
+if (timeLimit !== undefined && !/^[1-9][0-9]*$/.test(timeLimit)) {
+  throw new Error(`FC_TIME_LIMIT_MS は正の整数で指定する: ${timeLimit}`);
+}
 fc.configureGlobal({
   ...fc.readConfigureGlobal(),
   ...(seed === 'random' ? {} : { seed: Number(seed ?? 42) }),
   ...(numRuns ? { numRuns: Number(numRuns) } : {}),
+  ...(timeLimit
+    ? {
+        interruptAfterTimeLimit: Number(timeLimit),
+        markInterruptAsFailure: true,
+      }
+    : {}),
 });
 
 // gameReducer に渡す状態を再帰的に凍結し、reducer が入力の状態を書き換えたら TypeError で失敗させる。
