@@ -72,7 +72,11 @@ if [ -z "$ranges" ]; then
   exit 0
 fi
 
-mapfile -t files < <(printf '%s\n' "$ranges" | cut -f1 | sort -u)
+# macOS 標準の bash 3.2 でも動くよう、mapfile を使わずに配列へ読み込む
+files=()
+while IFS= read -r file; do
+  files+=("$file")
+done < <(printf '%s\n' "$ranges" | cut -f1 | sort -u)
 # 先頭が - のパスをオプションと解釈させないため、./ を付けて渡す
 textlint_args=()
 for file in "${files[@]}"; do
