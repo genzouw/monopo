@@ -130,7 +130,7 @@ CI の監査ワークフロー (`.github/workflows/permissions-audit.yml`) に�
 
 Renovate（`.github/renovate.json`）で、`pre-commit` フックと CI ワークフローで利用する GitHub Actions の自動更新を有効にしています。`pre-commit` フックには、シークレット検知ツール（gitleaks, trufflehog, detect-secrets）が含まれます。新しいシークレットパターンへの対応や脆弱性修正が継続的に取り込まれるため、漏洩防止の防御力が維持されます。依存更新は #708 で Dependabot から Renovate へ移行しており、`.github/dependabot.yml` はリポジトリにありません。Dependabot の設定ファイルを新しく作ると、同じ依存の更新 PR が Renovate と Dependabot から二重に作られます。
 
-更新 PR の乱立によるアラート疲労を防ぐため、GitHub Actions・`pre-commit`・pip の**バージョン更新**は、`packageRules` の `groupName` でそれぞれ 1 つの PR にまとめています。`bun.lock` は `lockFileMaintenance` で週 1 回作り直し、`package.json` の範囲内で推移的依存も更新します。
+更新 PR の乱立によるアラート疲労を防ぐため、GitHub Actions・`pre-commit`・pip の**バージョン更新**は、`packageRules` の `groupName` でそれぞれ 1 つの PR にまとめています。ただしメジャー版の更新は、Renovate の既定（`separateMajorMinor: true`）により、同じグループでもマイナー・パッチの更新とは別の PR になります（例: #1008）。`bun.lock` は `lockFileMaintenance` で週 1 回作り直し、`package.json` の範囲内で推移的依存も更新します。
 
 一方、**脆弱性修正**の PR は `vulnerabilityAlerts` の設定で作られ、Renovate の既定（`groupName: null`）によりグループ化の対象外です。本リポジトリでは `minimumReleaseAge`（3 日の待機）と `schedule` の対象からも外しているため、脆弱性修正は他のバージョン更新の検証待ちでブロックされず、個別の PR として即時に作られます。Renovate はこの PR を、GitHub の Dependabot alerts（リポジトリ設定で有効）を読み取って作ります。そのため Dependabot alerts を無効にすると、脆弱性修正の PR も作られなくなります。Dependabot 自身が修正 PR を作る Dependabot security updates はリポジトリ設定で無効にしているため、脆弱性修正の PR が Dependabot から届くことはありません。
 
