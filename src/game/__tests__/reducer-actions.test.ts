@@ -1350,6 +1350,47 @@ describe('所持金マイナス時のフェーズ遷移', () => {
     expect(next.message).toContain('$150を受け取りました');
   });
 
+  it('さいころを振らずに終わる手番では VC を精算せず、次に振った手番の終わりに精算する', () => {
+    const state = startedGame(4);
+    const chained = gameReducer(
+      {
+        ...state,
+        features: { ...state.features, altAssets: true },
+        turnCount: 9,
+        players: state.players.map((p) => {
+          if (p.id === 'player-0' || p.id === 'player-1') {
+            return { ...p, money: -100, properties: [] };
+          }
+          if (p.id === 'player-2') {
+            return {
+              ...p,
+              money: 500,
+              vcInvestments: [{ amount: 100, investedTurn: 6 }],
+            };
+          }
+          return p;
+        }),
+        dice: { values: [3, 4], doubles: 0, rolled: true },
+        turnPhase: 'build',
+      },
+      { type: 'CLOSE_BUILD_DIALOG' },
+    );
+    expect(chained.turnCount).toBe(11);
+    expect(chained.players[2]?.money).toBe(500);
+    expect(chained.players[2]?.vcInvestments).toHaveLength(1);
+
+    const next = gameReducer(
+      {
+        ...chained,
+        dice: { values: [3, 4], doubles: 0, rolled: true },
+        turnPhase: 'endTurn',
+      },
+      { type: 'END_TURN' },
+    );
+    expect(next.players[2]?.money).toBe(650);
+    expect(next.players[2]?.vcInvestments).toBeUndefined();
+  });
+
   it('破産者が手番のまま保存されたゲームは、ゾロ目でも END_TURN で次の手番に移る', () => {
     const state = startedGame(3);
     const saved: GameState = {

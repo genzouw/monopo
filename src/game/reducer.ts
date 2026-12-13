@@ -309,7 +309,8 @@ function checkWinner(players: Player[]): string | null {
 /**
  * 手番を 1 つ数えて手番終了時の処理（資産イベント・景気・保険・行動バイアス）を適用し、
  * 次の破産していないプレイヤーの手番をさいころを振る前から始める。
- * VC の満期判定は出目の合計を使うため、出目を戻すのは処理の後にする。
+ * VC の精算は出目の合計を使うため、出目を戻すのは処理の後にする。
+ * さいころを振らずに終わる手番では、満期の VC を次に振った手番の終わりまで持ち越す。
  * `message` は呼び出し側が組み立てる。
  *
  * @param state - 締めくくる手番の出目を持った状態
@@ -321,7 +322,10 @@ function advanceTurn(state: GameState): {
   economyMessage: string;
 } {
   const nextTurnCount = (state.turnCount ?? 0) + 1;
-  const diceSum = state.dice.values[0] + state.dice.values[1];
+  // 振る前の出目は初期値のままなので、VC の精算には使わない
+  const diceSum = state.dice.rolled
+    ? state.dice.values[0] + state.dice.values[1]
+    : null;
 
   // P3 拡張: 新アセットクラスの処理
   let stateAfterAlt = state;
@@ -2284,7 +2288,7 @@ function nextAuctionPlayer(state: GameState, auction: AuctionState): number {
 function applyAltAssetsEndTurn(
   state: GameState,
   nextTurnCount: number,
-  diceSum: number,
+  diceSum: number | null,
 ): GameState {
   const messages: string[] = [];
   let playersChanged = false;
@@ -2318,7 +2322,7 @@ function applyAltAssetsEndTurn(
       const remaining: VCInvestment[] = [];
       let maturedCount = 0;
       for (const vc of updated.vcInvestments) {
-        if (isVCMatured(vc, nextTurnCount)) {
+        if (diceSum !== null && isVCMatured(vc, nextTurnCount)) {
           maturedCount++;
           const res = resolveVCInvestment(vc.amount, diceSum);
           totalPayout += res.payout;
