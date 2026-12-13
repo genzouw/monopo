@@ -7,7 +7,9 @@ name: textlint
 #   既存の指摘がある行を編集した場合は、その行の指摘も直す必要がある。
 #   textlint は main の必須チェックではないため、失敗してもマージは止まらない。
 #   TODO(#1036): 必須チェックにするときは、pull_request.paths の絞り込みも同時に外す
-# main への push: 全体を検査して指摘をジョブのサマリーに出す。既存の指摘が残っているため失敗させない。
+# 全体の検査: PR と main への push の両方で全体を検査し、指摘をジョブのサマリーに出す。
+#   既存の指摘が残っているため失敗させない。PR でも実行するのは、設定や依存だけを変える PR で
+#   既存の文書の指摘が何件増減するかを、マージ前に見えるようにするためである。
 on:
   push:
     branches: [main]
@@ -67,16 +69,16 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Test textlint-changed-lines.sh
         run: ./scripts/test-textlint-changed-lines.sh
-      - name: Run textlint on changed lines
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: ./scripts/textlint-changed-lines.sh "origin/${BASE_REF}"
+      # 変更行の検査が失敗しても全体のサマリーを残すため、全体の検査を先に実行する
       - name: Run textlint on all files
-        if: github.event_name == 'push'
         # 既存の文書に指摘が残っているため、失敗させずにサマリーへ出すだけにする
         # TODO(#1037): 既存の指摘を解消したら continue-on-error を外す
         continue-on-error: true
         # shell: bash は -eo pipefail で実行されるため、tee を挟んでも bun run の終了コードが残る
         shell: bash
         run: bun run lint:text 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run textlint on changed lines
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: ./scripts/textlint-changed-lines.sh "origin/${BASE_REF}"
