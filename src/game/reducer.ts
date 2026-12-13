@@ -40,6 +40,7 @@ import {
 } from './economy';
 import {
   CRYPTO_INITIAL_PRICE,
+  CRYPTO_SEED_MAX,
   buyCrypto,
   sellCrypto,
   calculateNextCryptoPrice,
@@ -846,6 +847,8 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         behavioralBias: isBehavioralBiasActive(action.features)
           ? createInitialBiasState()
           : undefined,
+        // P3 拡張: 暗号資産の値動きのシード（altAssets ON 時のみ）
+        cryptoSeed: action.features?.altAssets ? createCryptoSeed() : undefined,
       };
     }
 
@@ -2211,6 +2214,17 @@ function nextAuctionPlayer(state: GameState, auction: AuctionState): number {
   return next;
 }
 
+// ── P3 ヘルパー: 暗号資産の値動きのシード ──
+/**
+ * 暗号資産の値動きに混ぜるゲームごとのシードを作る。
+ * シードがゲームごとに変わるため、同じ席・同じターンの値動きがゲームの間で揃わない。
+ *
+ * @returns 0 以上 `CRYPTO_SEED_MAX` 以下の整数
+ */
+function createCryptoSeed(): number {
+  return getSecureRandomInt(0, CRYPTO_SEED_MAX);
+}
+
 // ── P3 ヘルパー: END_TURN 時の新アセットクラス処理 ──
 // 暗号資産価格更新・VC満期判定・ESG配当支払いを一括処理する純粋関数。
 function applyAltAssetsEndTurn(
@@ -2220,6 +2234,8 @@ function applyAltAssetsEndTurn(
 ): GameState {
   const messages: string[] = [];
   let playersChanged = false;
+  // シードの無い保存データ（シード導入前のもの・不正な値を捨てたもの）は、ここで作って保存する
+  const cryptoSeed = state.cryptoSeed ?? createCryptoSeed();
 
   const players = state.players.map((p) => {
     if (p.isBankrupt) return p;
@@ -2233,6 +2249,7 @@ function applyAltAssetsEndTurn(
         p.cryptoHolding.initialPrice,
         nextTurnCount,
         p.id,
+        cryptoSeed,
       );
       if (p.cryptoHolding && newPrice !== p.cryptoHolding.currentPrice) {
         updated = { ...p };
@@ -2304,12 +2321,19 @@ function applyAltAssetsEndTurn(
     return updated;
   });
 
-  if (!playersChanged && messages.length === 0) return state;
+  if (
+    !playersChanged &&
+    messages.length === 0 &&
+    cryptoSeed === state.cryptoSeed
+  ) {
+    return state;
+  }
 
   return {
     ...state,
     players: playersChanged ? players : state.players,
     message: messages.length > 0 ? messages.join(' ') : state.message,
+    cryptoSeed,
   };
 }
 
