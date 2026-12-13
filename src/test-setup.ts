@@ -7,22 +7,45 @@ import { afterEach, beforeEach, vi } from 'vitest';
 // 反例の再現は、ログのシードと同じ FC_NUM_RUNS を渡して実行する（回数が少ないと、後半で見つかった反例に届かない）。
 // FC_TIME_LIMIT_MS を指定すると、その時間で探索を打ち切って失敗にする。
 // 同期のテストは Vitest のタイムアウトでは止まらず、打ち切らないと遅くなった探索がジョブのタイムアウトまで続くため
-const seed = import.meta.env.FC_SEED as string | undefined;
-const numRuns = import.meta.env.FC_NUM_RUNS as string | undefined;
-const timeLimit = import.meta.env.FC_TIME_LIMIT_MS as string | undefined;
-if (timeLimit !== undefined && !/^[1-9][0-9]*$/.test(timeLimit)) {
-  throw new Error(`FC_TIME_LIMIT_MS は正の整数で指定する: ${timeLimit}`);
+
+/**
+ * 環境変数の値が正の整数であることを確かめて数値にする。
+ * fast-check は numRuns が NaN や 0 だと 1 回も実行せずに成功するため、正の整数以外はエラーにする。
+ *
+ * @param name - 環境変数の名前（エラーメッセージに使う）
+ * @param value - 環境変数の値
+ * @returns 正の整数。未指定なら undefined
+ */
+function readPositiveInt(
+  name: string,
+  value: string | undefined,
+): number | undefined {
+  if (value === undefined) return undefined;
+  if (!/^[1-9][0-9]*$/.test(value)) {
+    throw new Error(`${name} は正の整数で指定する: ${value}`);
+  }
+  return Number(value);
 }
+
+const seed = import.meta.env.FC_SEED as string | undefined;
+const numRuns = readPositiveInt(
+  'FC_NUM_RUNS',
+  import.meta.env.FC_NUM_RUNS as string | undefined,
+);
+const timeLimit = readPositiveInt(
+  'FC_TIME_LIMIT_MS',
+  import.meta.env.FC_TIME_LIMIT_MS as string | undefined,
+);
 fc.configureGlobal({
   ...fc.readConfigureGlobal(),
   ...(seed === 'random' ? {} : { seed: Number(seed ?? 42) }),
-  ...(numRuns ? { numRuns: Number(numRuns) } : {}),
+  ...(numRuns === undefined ? {} : { numRuns }),
 });
 // configureGlobal の interruptAfterTimeLimit・markInterruptAsFailure は fast-check 4.10 で非推奨になったため、プラグインで指定する。
 // failOnInterrupt を付けないと、打ち切った探索が成功として報告される
 if (timeLimit !== undefined) {
   fc.installGlobalPlugin(
-    fc.interruptAfterTimeLimit(Number(timeLimit), { failOnInterrupt: true }),
+    fc.interruptAfterTimeLimit(timeLimit, { failOnInterrupt: true }),
   );
 }
 
