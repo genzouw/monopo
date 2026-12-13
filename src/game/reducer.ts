@@ -8,6 +8,7 @@ import type {
   Card,
   PropertyState,
   AuctionState,
+  TurnPhase,
   VCInvestment,
 } from './types';
 import { createInitialPlayer } from './types';
@@ -280,6 +281,17 @@ function isPurchasableSpace(
   return propState !== undefined && propState.ownerId === null;
 }
 
+/**
+ * 強制売却・競売・ダイアログなどの中断が終わったときに戻るフェーズを返す。
+ * さいころを振る前に中断した手番は、振る前に戻す。
+ *
+ * @param dice - 中断が終わった時点のさいころの状態
+ * @returns 振った後なら `endTurn`、振る前なら `roll`
+ */
+function phaseAfterInterruption(dice: GameState['dice']): TurnPhase {
+  return dice.rolled ? 'endTurn' : 'roll';
+}
+
 function nextActivePlayer(players: Player[], currentIndex: number): number {
   const total = players.length;
   let next = (currentIndex + 1) % total;
@@ -498,7 +510,7 @@ function checkNegativeMoney(state: GameState): GameState {
       if (updatedPlayer.money >= 0) {
         return {
           ...workingState,
-          turnPhase: 'endTurn',
+          turnPhase: phaseAfterInterruption(workingState.dice),
           message: `${updatedPlayer.name}のアセットを売って借金を返したよ！`,
         };
       }
@@ -933,13 +945,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
   const result = gameReducerInner(state, action);
   if (result.phase !== 'playing') return result;
 
-  // forceSell中にプラスになったらendTurnに戻す
+  // forceSell中にプラスになったら、中断前の進行に戻す
   if (result.turnPhase === 'forceSell') {
     const player = getCurrentPlayer(result);
     if (player.money >= 0) {
       return {
         ...result,
-        turnPhase: 'endTurn',
+        turnPhase: phaseAfterInterruption(result.dice),
         message: 'おかねがプラスにもどったよ！',
       };
     }
@@ -1251,7 +1263,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
             players: newPlayers,
             propertyStates: newPropertyStates,
             auction: null,
-            turnPhase: 'endTurn',
+            turnPhase: phaseAfterInterruption(state.dice),
             message: `${winner.name}が$${auction.currentBid}で${space.name}を落札したよ！`,
           };
         }
@@ -1287,7 +1299,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
             players: newPlayers,
             propertyStates: newPropertyStates,
             auction: null,
-            turnPhase: 'endTurn',
+            turnPhase: phaseAfterInterruption(state.dice),
             message: `だれも買わなかったよ。${space.name}は$${auction.currentBid}で空き地になったよ！`,
           };
         }
@@ -1296,7 +1308,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         return {
           ...state,
           auction: null,
-          turnPhase: 'endTurn',
+          turnPhase: phaseAfterInterruption(state.dice),
           message: 'だれも入札しなかったよ。競売おわり！',
         };
       }
@@ -1582,8 +1594,10 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       return { ...state, turnPhase: 'build' };
     }
     case 'CLOSE_BUILD_DIALOG': {
-      const phase = state.dice.rolled ? 'endTurn' : 'roll';
-      return { ...state, turnPhase: phase };
+      return {
+        ...state,
+        turnPhase: phaseAfterInterruption(state.dice),
+      };
     }
 
     // ── OPEN/CLOSE_SELL_DIALOG ──
@@ -1591,8 +1605,10 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       return { ...state, turnPhase: 'sell' };
     }
     case 'CLOSE_SELL_DIALOG': {
-      const phase = state.dice.rolled ? 'endTurn' : 'roll';
-      return { ...state, turnPhase: phase };
+      return {
+        ...state,
+        turnPhase: phaseAfterInterruption(state.dice),
+      };
     }
 
     // ── OPEN_TRADE_DIALOG ──
@@ -1612,8 +1628,11 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
     }
 
     case 'CLOSE_TRADE_DIALOG': {
-      const phase = state.dice.rolled ? 'endTurn' : 'roll';
-      return { ...state, trade: null, turnPhase: phase };
+      return {
+        ...state,
+        trade: null,
+        turnPhase: phaseAfterInterruption(state.dice),
+      };
     }
 
     // ── PROPOSE_TRADE ──
@@ -1698,7 +1717,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         players: newPlayers,
         propertyStates: newPropertyStates,
         trade: null,
-        turnPhase: state.dice.rolled ? 'endTurn' : 'roll',
+        turnPhase: phaseAfterInterruption(state.dice),
         message: `とりひきがせいりつしたよ！`,
       };
     }
@@ -1708,7 +1727,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         trade: null,
-        turnPhase: state.dice.rolled ? 'endTurn' : 'roll',
+        turnPhase: phaseAfterInterruption(state.dice),
         message: `とりひきをことわったよ`,
       };
     }
@@ -1912,8 +1931,10 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
     }
     case 'CLOSE_STOCK_DIALOG': {
       if (state.turnPhase !== 'stock') return state;
-      const phase = state.dice.rolled ? 'endTurn' : 'roll';
-      return { ...state, turnPhase: phase };
+      return {
+        ...state,
+        turnPhase: phaseAfterInterruption(state.dice),
+      };
     }
     case 'BUY_STOCK': {
       const player = getCurrentPlayer(state);
@@ -1957,8 +1978,10 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
     }
     case 'CLOSE_ALT_ASSET_DIALOG': {
       if (state.turnPhase !== 'altAsset') return state;
-      const phase = state.dice.rolled ? 'endTurn' : 'roll';
-      return { ...state, turnPhase: phase };
+      return {
+        ...state,
+        turnPhase: phaseAfterInterruption(state.dice),
+      };
     }
     case 'BUY_CRYPTO': {
       if (!state.features?.altAssets) return state;

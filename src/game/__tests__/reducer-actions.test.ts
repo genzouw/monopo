@@ -1,7 +1,8 @@
 import * as randomModule from '../random';
 import { describe, it, expect, vi } from 'vitest';
 import { createInitialGameState, gameReducer } from '../reducer';
-import type { GameState, Card } from '../types';
+import type { GameState, Card, Player } from '../types';
+import type { GameAction } from '../actions';
 import { itemAt, valueOf } from '../../test-utils';
 import { getSpaceAt } from '../rules';
 
@@ -271,7 +272,11 @@ describe('オークション (PLACE_BID / PASS_AUCTION)', () => {
     let state = startedGame(3);
     state = withCurrentPlayer(state, { position: 1 });
     state = gameReducer(
-      { ...state, turnPhase: 'action' },
+      {
+        ...state,
+        dice: { ...state.dice, rolled: true },
+        turnPhase: 'action',
+      },
       { type: 'DECLINE_PURCHASE' },
     );
     // player-0 がパス → 続行、player-1 のターン
@@ -292,7 +297,11 @@ describe('オークション (PLACE_BID / PASS_AUCTION)', () => {
     let state = startedGame();
     state = withCurrentPlayer(state, { position: 1 });
     state = gameReducer(
-      { ...state, turnPhase: 'action' },
+      {
+        ...state,
+        dice: { ...state.dice, rolled: true },
+        turnPhase: 'action',
+      },
       { type: 'DECLINE_PURCHASE' },
     );
     state = gameReducer(state, { type: 'PASS_AUCTION' });
@@ -1067,7 +1076,8 @@ describe('SELL_PROPERTY', () => {
     // player-1 がパス → 全員パス → 終了
     const next = gameReducer(state, { type: 'PASS_AUCTION' });
     expect(next.auction).toBeNull();
-    expect(next.turnPhase).toBe('endTurn');
+    // さいころを振る前に出した競売なので、振る前に戻る
+    expect(next.turnPhase).toBe('roll');
     // 物件は空白地化
     expect(next.propertyStates['mediterranean']?.ownerId).toBeNull();
     // 売却者 (player-0) は startingBid (=60) を受け取り、物件を失う
@@ -1348,6 +1358,97 @@ describe('所持金マイナス時のフェーズ遷移', () => {
     expect(next.message).toContain('プレイヤー1ははさんしたよ…');
     expect(next.message).toContain('配当金$50');
     expect(next.message).toContain('$150を受け取りました');
+  });
+
+  /**
+   * 3 人のゲームで player-0 を自動破産させ、手番が移った player-1 がさいころを振る前の状態を返す。
+   *
+   * @param overrides - 破産の前に player-1 へ上書きする値
+   * @returns player-0 の自動破産を反映した状態
+   */
+  function bankruptedBeforeRoll(overrides: Partial<Player>): GameState {
+    const state = withPropertyOwner(
+      startedGame(3),
+      'mediterranean',
+      'player-1',
+    );
+    return gameReducer(
+      {
+        ...state,
+        features: { ...state.features, altAssets: true },
+        players: state.players.map((p) => {
+          if (p.id === 'player-0') return { ...p, money: -100, properties: [] };
+          if (p.id === 'player-1') return { ...p, ...overrides };
+          return p;
+        }),
+        turnPhase: 'build',
+      },
+      { type: 'CLOSE_BUILD_DIALOG' },
+    );
+  }
+
+  it.each<{ name: string; actions: GameAction[] }>([
+    {
+      name: '落札される',
+      actions: [
+        { type: 'SELL_PROPERTY', propertyId: 'mediterranean' },
+        { type: 'PLACE_BID', amount: 60 },
+        { type: 'PASS_AUCTION' },
+      ],
+    },
+    {
+      name: '入札が無い',
+      actions: [
+        { type: 'SELL_PROPERTY', propertyId: 'mediterranean' },
+        { type: 'PASS_AUCTION' },
+      ],
+    },
+  ])(
+    'さいころを振る前の強制売却で競売が「$name」でも、振る前の状態に戻る',
+    ({ actions }) => {
+      const forced = bankruptedBeforeRoll({
+        money: -10,
+        properties: ['mediterranean'],
+      });
+      expect(forced.turnPhase).toBe('forceSell');
+
+      const next = actions.reduce(gameReducer, forced);
+      expect(next.currentPlayerIndex).toBe(1);
+      expect(next.turnPhase).toBe('roll');
+    },
+  );
+
+  it('さいころを振る前の強制売却を家の売却で解消すると、振る前の状態に戻る', () => {
+    const forced = bankruptedBeforeRoll({
+      money: -10,
+      properties: ['mediterranean'],
+    });
+    const next = gameReducer(
+      {
+        ...forced,
+        propertyStates: {
+          ...forced.propertyStates,
+          mediterranean: {
+            ownerId: 'player-1',
+            houses: 1,
+            isMortgaged: false,
+          },
+        },
+      },
+      { type: 'SELL_HOUSE', propertyId: 'mediterranean' },
+    );
+    expect(next.players[1]?.money).toBeGreaterThanOrEqual(0);
+    expect(next.turnPhase).toBe('roll');
+  });
+
+  it('さいころを振る前にアセットの自動清算で解消すると、振る前の状態のままになる', () => {
+    const next = bankruptedBeforeRoll({
+      money: -10,
+      cryptoHolding: { units: 1, initialPrice: 1000, currentPrice: 1000 },
+    });
+    expect(next.currentPlayerIndex).toBe(1);
+    expect(next.players[1]?.money).toBeGreaterThanOrEqual(0);
+    expect(next.turnPhase).toBe('roll');
   });
 
   it('さいころを振らずに終わる手番では VC を精算せず、次に振った手番の終わりに精算する', () => {
