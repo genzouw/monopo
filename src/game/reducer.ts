@@ -262,6 +262,57 @@ function getPropertyState(
   return propState;
 }
 
+/** 持ち主を移す物件と、移した後の家の数・抵当の状態（省略すると元の値を引き継ぐ） */
+type PropertyTransfer = {
+  propertyId: string;
+  ownerId: string | null;
+  houses?: number;
+  isMortgaged?: boolean;
+};
+
+/** 物件の持ち主を移すときに更新する状態 */
+type PropertyOwnershipState = Pick<
+  GameState,
+  'propertyStates' | 'insuranceState'
+>;
+
+/**
+ * 物件の持ち主を移す。
+ * 保険とポイズンピルは、加入・発動した持ち主のものなので、持ち主が変わったら外す。
+ * 持ち主を変える処理はすべてこの関数を通し、保険とポイズンピルの外し忘れを防ぐ。
+ *
+ * @param state - 物件の状態と保険の加入状態
+ * @param transfers - 持ち主を移す物件
+ * @returns 持ち主を移した後の物件の状態と保険の加入状態。保険を外す物件が無ければ保険の加入状態は元の参照のまま返す
+ * @throws {Error} `transfers` に状態が存在しない物件が含まれるとき
+ */
+function transferProperties(
+  state: PropertyOwnershipState,
+  transfers: readonly PropertyTransfer[],
+): PropertyOwnershipState {
+  const propertyStates = { ...state.propertyStates };
+  let insuranceState = state.insuranceState;
+  for (const { propertyId, ownerId, houses, isMortgaged } of transfers) {
+    const next: PropertyState = {
+      ...getPropertyState(propertyStates, propertyId),
+      ownerId,
+      ...(houses !== undefined && { houses }),
+      ...(isMortgaged !== undefined && { isMortgaged }),
+    };
+    delete next.poisonPillActive;
+    propertyStates[propertyId] = next;
+
+    if (insuranceState && isPropertyInsured(insuranceState, propertyId)) {
+      insuranceState = { ...insuranceState };
+      delete insuranceState[propertyId];
+    }
+  }
+  return {
+    propertyStates,
+    ...(insuranceState !== undefined && { insuranceState }),
+  };
+}
+
 /**
  * 指定したマスが、銀行から購入できる空き物件かどうかを判定する。
  * 税金マスも税額を `price` に持つため、`price` の有無では判定できない。
@@ -951,14 +1002,6 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         };
       }
 
-      const newPropertyStates: Record<string, PropertyState> = {
-        ...state.propertyStates,
-        [space.id]: {
-          ...getPropertyState(state.propertyStates, space.id),
-          ownerId: player.id,
-        },
-      };
-
       const newState = updateCurrentPlayer(state, {
         money: player.money - space.price,
         properties: [...player.properties, space.id],
@@ -966,7 +1009,9 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
 
       return {
         ...newState,
-        propertyStates: newPropertyStates,
+        ...transferProperties(state, [
+          { propertyId: space.id, ownerId: player.id },
+        ]),
         turnPhase: 'endTurn',
         message: `${space.name}を$${space.price}で買ったよ！`,
       };
@@ -1056,14 +1101,13 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
             (p) => p.id === auction.currentBidderId,
           )!;
           const space = getSpaceById(auction.propertyId, state.board)!;
-          const newPropertyStates: Record<string, PropertyState> = {
-            ...state.propertyStates,
-            [auction.propertyId]: {
-              ...getPropertyState(state.propertyStates, auction.propertyId),
+          const transferred = transferProperties(state, [
+            {
+              propertyId: auction.propertyId,
               ownerId: winner.id,
               isMortgaged: false,
             },
-          };
+          ]);
           const newPlayers = state.players.map((p) => {
             if (p.id === winner.id) {
               return {
@@ -1086,8 +1130,8 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
           });
           return {
             ...state,
+            ...transferred,
             players: newPlayers,
-            propertyStates: newPropertyStates,
             auction: null,
             turnPhase: 'endTurn',
             message: `${winner.name}が$${auction.currentBid}で${space.name}を落札したよ！`,
@@ -1111,19 +1155,17 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
             }
             return p;
           });
-          const newPropertyStates: Record<string, PropertyState> = {
-            ...state.propertyStates,
-            [auction.propertyId]: {
-              ...getPropertyState(state.propertyStates, auction.propertyId),
-              ownerId: null,
-              isMortgaged: false,
-              houses: 0,
-            },
-          };
           return {
             ...state,
+            ...transferProperties(state, [
+              {
+                propertyId: auction.propertyId,
+                ownerId: null,
+                houses: 0,
+                isMortgaged: false,
+              },
+            ]),
             players: newPlayers,
-            propertyStates: newPropertyStates,
             auction: null,
             turnPhase: 'endTurn',
             message: `だれも買わなかったよ。${space.name}は$${auction.currentBid}で空き地になったよ！`,
@@ -1341,16 +1383,18 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         return p;
       });
 
-      const newPropertyStates = {
-        ...state.propertyStates,
-        [space.id]: { ownerId: player.id, houses: 0, isMortgaged: false },
-      };
-
       const multiplierDisplay = multiplier.toFixed(1);
       return {
         ...state,
+        ...transferProperties(state, [
+          {
+            propertyId: space.id,
+            ownerId: player.id,
+            houses: 0,
+            isMortgaged: false,
+          },
+        ]),
         players: newPlayers,
-        propertyStates: newPropertyStates,
         turnPhase: 'endTurn',
         message: `${player.name}が${space.name}を${multiplierDisplay}ばいがいしたよ！（${owner.name}に$${toOwner}${houseSellBack > 0 ? `+おうち分$${houseSellBack}` : ''}）`,
       };
@@ -1499,19 +1543,16 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         offer.requestJailCards;
 
       // propertyStatesのオーナー更新
-      const newPropertyStates = { ...state.propertyStates };
-      for (const propId of offer.offerProperties) {
-        newPropertyStates[propId] = {
-          ...getPropertyState(newPropertyStates, propId),
+      const transferred = transferProperties(state, [
+        ...offer.offerProperties.map((propertyId) => ({
+          propertyId,
           ownerId: offer.toPlayerId,
-        };
-      }
-      for (const propId of offer.requestProperties) {
-        newPropertyStates[propId] = {
-          ...getPropertyState(newPropertyStates, propId),
+        })),
+        ...offer.requestProperties.map((propertyId) => ({
+          propertyId,
           ownerId: offer.fromPlayerId,
-        };
-      }
+        })),
+      ]);
 
       const newPlayers = state.players.map((p) => {
         if (p.id === offer.fromPlayerId)
@@ -1533,8 +1574,8 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
 
       return {
         ...state,
+        ...transferred,
         players: newPlayers,
-        propertyStates: newPropertyStates,
         trade: null,
         turnPhase: state.dice.rolled ? 'endTurn' : 'roll',
         message: `とりひきがせいりつしたよ！`,
@@ -1641,25 +1682,15 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       const creditorId = action.creditorId;
 
       // 物件をすべて没収または債権者に渡す
-      const newPropertyStates = { ...state.propertyStates };
+      const transferred = transferProperties(
+        state,
+        player.properties.map((propertyId) =>
+          creditorId
+            ? { propertyId, ownerId: creditorId, houses: 0 }
+            : { propertyId, ownerId: null, houses: 0, isMortgaged: false },
+        ),
+      );
       let newPlayers = state.players.map((p) => p);
-
-      for (const propId of player.properties) {
-        if (creditorId) {
-          newPropertyStates[propId] = {
-            ...getPropertyState(newPropertyStates, propId),
-            ownerId: creditorId,
-            houses: 0,
-          };
-        } else {
-          newPropertyStates[propId] = {
-            ...getPropertyState(newPropertyStates, propId),
-            ownerId: null,
-            houses: 0,
-            isMortgaged: false,
-          };
-        }
-      }
 
       // お金を債権者に渡す
       if (creditorId) {
@@ -1692,8 +1723,8 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
 
       return {
         ...state,
+        ...transferred,
         players: newPlayers,
-        propertyStates: newPropertyStates,
         phase: newPhase,
         currentPlayerIndex: winnerId ? state.currentPlayerIndex : nextIndex,
         auction: null,
