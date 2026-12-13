@@ -854,7 +854,7 @@
   "turnPhase": "auction",
   "auction": {
     "propertyId": "kentucky",
-    "currentBid": 160,
+    "currentBid": 240,
     "currentBidderId": "player-1",
     "passedPlayerIds": ["player-3"],
     "activePlayerIndex": 0,
@@ -862,7 +862,7 @@
   },
   "trade": null,
   "currentCard": null,
-  "message": "はなこが$160でビッドしたよ！",
+  "message": "さぶろうがパスしたよ！",
   "winnerId": null,
   "turnCount": 12,
   "features": {
