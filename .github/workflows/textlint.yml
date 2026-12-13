@@ -75,6 +75,7 @@ jobs:
       - name: Run textlint on all files
         if: github.event_name == 'push'
         # 既存の文書に指摘が残っているため、失敗させずにサマリーへ出すだけにする
+        # TODO(#1037): 既存の指摘を解消したら continue-on-error を外す
         continue-on-error: true
         # shell: bash は -eo pipefail で実行されるため、tee を挟んでも bun run の終了コードが残る
         shell: bash
