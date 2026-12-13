@@ -17,13 +17,14 @@ fc.configureGlobal({
   ...fc.readConfigureGlobal(),
   ...(seed === 'random' ? {} : { seed: Number(seed ?? 42) }),
   ...(numRuns ? { numRuns: Number(numRuns) } : {}),
-  ...(timeLimit
-    ? {
-        interruptAfterTimeLimit: Number(timeLimit),
-        markInterruptAsFailure: true,
-      }
-    : {}),
 });
+// configureGlobal の interruptAfterTimeLimit・markInterruptAsFailure は fast-check 4.10 で非推奨になったため、プラグインで指定する。
+// failOnInterrupt を付けないと、打ち切った探索が成功として報告される
+if (timeLimit !== undefined) {
+  fc.installGlobalPlugin(
+    fc.interruptAfterTimeLimit(Number(timeLimit), { failOnInterrupt: true }),
+  );
+}
 
 // gameReducer に渡す状態を再帰的に凍結し、reducer が入力の状態を書き換えたら TypeError で失敗させる。
 // 書き換えは React の再描画漏れや、Strict Mode での二重適用の原因になる。
