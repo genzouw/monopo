@@ -78,7 +78,11 @@ bun run typecheck
 bun run test
 ```
 
-fast-check のプロパティテストはシードを固定して実行します。定期実行（`property-explore`）が失敗したときは、ログのシードを渡すと反例を再現できます（`FC_SEED=<ログの seed> bun run test .property.test`）。
+fast-check のプロパティテストはシードを固定して実行します。定期実行（`property-explore`）が失敗したときは、ログのメッセージで手順を分けます。
+
+`Property failed after <回数> tests` は反例が見つかった失敗です。ログのシードと定期実行と同じ実行回数を渡すと反例を再現できます。コマンドは `FC_SEED=<ログの seed> FC_NUM_RUNS=<実行回数> bun run test .property.test --testTimeout=<タイムアウト>` です。実行回数とタイムアウトには、`.github/workflows/property-explore.yml` の `explore` ジョブが渡している `FC_NUM_RUNS` と `--testTimeout` の値を使ってください。実行回数を省くと 100 回で止まり、101 回目以降で見つかった反例に届きません。
+
+`Property interrupted after <回数> tests` は、時間の上限（`FC_TIME_LIMIT_MS`）で探索を打ち切った失敗で、反例ではありません。上のコマンドは上限を指定しないため、成功することがあります。上限はテストごとの探索にかかります。上のコマンドに `--reporter=verbose` を足して実行し、打ち切られたテストの所要時間を `explore` ジョブの `FC_TIME_LIMIT_MS` と比べてください。処理時間は実行環境で変わるため、手元が上限内でも CI では超えることがあります。
 
 すべてのチェックとテストが通過することを確認してからコミットを行ってください。
 
