@@ -41,6 +41,7 @@ import {
 } from './economy';
 import {
   CRYPTO_INITIAL_PRICE,
+  CRYPTO_SEED_MAX,
   buyCrypto,
   sellCrypto,
   calculateNextCryptoPrice,
@@ -923,11 +924,16 @@ function applyCardEffect(state: GameState, card: Card): GameState {
 
     case 'moneyFromPlayers': {
       const amount = action.amount; // positive = receive, negative = pay each player
+      // 破産したプレイヤーはゲームから外れているため、受け取り・支払いの相手に数えない
+      const otherActiveCount = state.players.filter(
+        (p) => p.id !== player.id && !p.isBankrupt,
+      ).length;
       if (amount > 0) {
         // receive from each player
-        const total = amount * (state.players.length - 1);
+        const total = amount * otherActiveCount;
         const newPlayers = state.players.map((p) => {
           if (p.id === player.id) return { ...p, money: p.money + total };
+          if (p.isBankrupt) return p;
           return { ...p, money: p.money - amount };
         });
         return {
@@ -943,8 +949,9 @@ function applyCardEffect(state: GameState, card: Card): GameState {
           if (p.id === player.id)
             return {
               ...p,
-              money: p.money - payAmount * (state.players.length - 1),
+              money: p.money - payAmount * otherActiveCount,
             };
+          if (p.isBankrupt) return p;
           return { ...p, money: p.money + payAmount };
         });
         return {
@@ -1148,6 +1155,8 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         behavioralBias: isBehavioralBiasActive(action.features)
           ? createInitialBiasState()
           : undefined,
+        // P3 拡張: 暗号資産の値動きのシード（altAssets ON 時のみ）
+        cryptoSeed: action.features?.altAssets ? createCryptoSeed() : undefined,
       };
     }
 
@@ -2420,6 +2429,17 @@ function nextAuctionPlayer(state: GameState, auction: AuctionState): number {
   return next;
 }
 
+// ── P3 ヘルパー: 暗号資産の値動きのシード ──
+/**
+ * 暗号資産の値動きに混ぜるゲームごとのシードを作る。
+ * シードがゲームごとに変わるため、同じ席・同じターンの値動きがゲームの間で揃わない。
+ *
+ * @returns 0 以上 `CRYPTO_SEED_MAX` 以下の整数
+ */
+function createCryptoSeed(): number {
+  return getSecureRandomInt(0, CRYPTO_SEED_MAX);
+}
+
 // ── P3 ヘルパー: 手番終了時の新アセットクラス処理 ──
 
 /**
@@ -2427,9 +2447,14 @@ function nextAuctionPlayer(state: GameState, auction: AuctionState): number {
  *
  * @param player - 更新前のプレイヤー
  * @param nextTurnCount - 進めた後の手番数
+ * @param cryptoSeed - 値動きに混ぜるゲームごとのシード
  * @returns 価格が変わらなければ同じ参照のプレイヤー
  */
-function updateCryptoPrice(player: Player, nextTurnCount: number): Player {
+function updateCryptoPrice(
+  player: Player,
+  nextTurnCount: number,
+  cryptoSeed: number,
+): Player {
   const holding = player.cryptoHolding;
   if (!holding) return player;
   const newPrice = calculateNextCryptoPrice(
@@ -2437,6 +2462,7 @@ function updateCryptoPrice(player: Player, nextTurnCount: number): Player {
     holding.initialPrice,
     nextTurnCount,
     player.id,
+    cryptoSeed,
   );
   if (newPrice === holding.currentPrice) return player;
   return { ...player, cryptoHolding: { ...holding, currentPrice: newPrice } };
@@ -2520,6 +2546,7 @@ function payESGDividends(
 
 /**
  * 暗号資産価格更新・VC満期判定・ESG配当支払いを一括処理する。
+ * 状態にシードが無いときは新しく作って保存するため、その場合だけ結果が乱数に依存する。
  *
  * @param state - 締めくくる手番の出目を持った状態
  * @param nextTurnCount - 進めた後の手番数
@@ -2534,10 +2561,12 @@ function applyAltAssetsEndTurn(
     ? state.dice.values[0] + state.dice.values[1]
     : null;
   const messages: string[] = [];
+  // シードの無い保存データ（シード導入前のもの・不正な値を捨てたもの）は、ここで作って保存する
+  const cryptoSeed = state.cryptoSeed ?? createCryptoSeed();
 
   const players = state.players.map((p) => {
     if (p.isBankrupt) return p;
-    const priced = updateCryptoPrice(p, nextTurnCount);
+    const priced = updateCryptoPrice(p, nextTurnCount, cryptoSeed);
     const settled = settleVCInvestments(
       priced,
       nextTurnCount,
@@ -2548,12 +2577,19 @@ function applyAltAssetsEndTurn(
   });
   const playersChanged = players.some((p, i) => p !== state.players[i]);
 
-  if (!playersChanged && messages.length === 0) return state;
+  if (
+    !playersChanged &&
+    messages.length === 0 &&
+    cryptoSeed === state.cryptoSeed
+  ) {
+    return state;
+  }
 
   return {
     ...state,
     players: playersChanged ? players : state.players,
     message: messages.length > 0 ? messages.join(' ') : state.message,
+    cryptoSeed,
   };
 }
 

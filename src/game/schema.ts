@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import type { BehavioralBiasState } from './systems/behavioralBias';
+import { CRYPTO_SEED_MAX } from './systems/altAssets';
 
 /**
  * ゲーム状態・セットアップ設定のスキーマ。
@@ -256,6 +257,19 @@ export const GameStateSchema = v.object({
   // 行動経済学拡張: 色ごとのバイアス状態
   // 不正値はこのフィールドだけ破棄し、ゲーム全体の復元は続ける
   behavioralBias: v.fallback(v.optional(BehavioralBiasStateSchema), undefined),
+  // P3 拡張: 暗号資産の値動きのシード（ゲームごとに作る）。
+  // 無い・不正な値の保存データは、次の END_TURN でシードを作り直す
+  cryptoSeed: v.fallback(
+    v.optional(
+      v.pipe(
+        v.number(),
+        v.integer(),
+        v.minValue(0),
+        v.maxValue(CRYPTO_SEED_MAX),
+      ),
+    ),
+    undefined,
+  ),
 });
 
 /** セットアップ設定。名前はコードユニット長・コードポイント長の両方で上限を確かめる。 */
