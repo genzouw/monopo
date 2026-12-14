@@ -29,7 +29,7 @@
 
 SAST/SCA/Secretsスキャンを自動実行する `.github/workflows/codeant-ci-scan.yml`（`CodeAnt-AI/codeant-ci-scan-action`）を導入していましたが、削除しました（PR #620）。本リポジトリのAction許可リストは、`genzouw` 所有・GitHub作成・Marketplace検証済み・個別許可パターンのいずれかに限定しています。`CodeAnt-AI/codeant-ci-scan-action` はこの許可リストに含まれておらず、`push` / `pull_request` / `schedule` の全トリガーで恒常的に `startup_failure`（ジョブ起動前の失敗）となる状態でした。
 `ACCESS_TOKEN_GITHUB` 未設定時にスキャンをスキップする分岐を用意していても、GitHub Actions は許可リスト判定をワークフロー起動前に静的に行うため、この分岐は効果がありませんでした。
-再導入する場合は、リポジトリ管理者が `Settings > Actions > General > Allow select actions and reusable workflows` にて `CodeAnt-AI/codeant-ci-scan-action` を許可リストに追加してください。そのうえで対応してください（同種の事例として「削除: AI Codeball PR Approver について」を参照）。
+再導入する場合は、先にリポジトリ管理者が `Settings > Actions > General > Allow select actions and reusable workflows` にて `CodeAnt-AI/codeant-ci-scan-action` を許可リストに追加してください。同種の事例は「削除: AI Codeball PR Approver について」を参照してください。
 
 ## 削除: Sweep AI について
 
