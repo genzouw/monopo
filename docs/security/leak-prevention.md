@@ -58,7 +58,7 @@
 - **Bearer ワークフロー (`.github/workflows/bearer.yml`)**:
   - 静的解析を用いてコード内の PII (メールアドレス等の個人情報) やデータセキュリティリスクを継続的に検査し、検知結果を SARIF として Code scanning に報告する。
 - **CodeQL ワークフロー (`.github/workflows/codeql.yml`)**:
-  - `security-extended` および `security-and-quality` クエリを使用して、データフロー解析によるシークレットのハードコード検知や品質チェックなど、高度に静的解析する。
+  - `security-extended` および `security-and-quality` クエリを使用して、データフロー解析によるシークレットのハードコード検知や品質チェックなどの高度な静的解析を担う。
 - **Zizmor ワークフロー (`.github/workflows/zizmor.yml`)**:
   - `zizmor` を利用して、GitHub Actions ワークフロー自体の脆弱性（インジェクションリスクや不適切な権限設定など）を静的解析し、**検知結果を SARIF として Code scanning に報告する**。本ワークフローが呼び出す reusable workflow (`genzouw/ci-workflows`) は `continue-on-error: true` で実行されるため、検知が発生しても CI はブロックされない。検知内容は Code scanning のアラートとして確認する。
 - **権限 (Permissions) の最小化**:
