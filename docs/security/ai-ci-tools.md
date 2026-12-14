@@ -49,10 +49,13 @@ Issue から自動でコード変更・PRを生成する Sweep AI GitHub App 向
 - 参照先（GitHub Action・GitHub App等）が可変ブランチ参照ではなく固定（40桁コミットSHA等）されていること
 - 送信するデータの取扱いと保持期間が記録・確認されていること
 
-## RepomixによるAI向けコンテキストパックの設定
+## 削除: Repomix による codebase.xml の自動生成について
 
-`repomix.config.json` にて、コードベース全体をAI（LLM等）が読み込みやすい単一ファイルにパックするよう設定しました。
-また、`.github/workflows/ai-repomix.yml` を追加し、リポジトリへのPush時に自動的にコンテキストファイル (`codebase.xml`) が生成され、GitHub Actionsのアーティファクトとしてアップロードされるようにしました。追加の手動のAPIキー設定等は不要です。
+`main` への push ごとに `codebase.xml` を生成して成果物 `codebase` に保存する `.github/workflows/ai-repomix.yml` を導入していましたが、削除しました（Issue #1023）。
+`codebase.xml` を読んでいた AI ワークフローは #607 で削除されており、成果物 `codebase` を取得するワークフローは導入当初からなかったため、生成した `codebase.xml` を使う処理が残っていませんでした。
+同じ理由で、生成に使っていた composite action `.github/actions/bundle-codebase` と、devDependencies の `repomix` も削除しました。
+
+`repomix.config.json` は、手元で `repomix` コマンドを実行するときの設定として残しています。
 
 ## Lighthouse CIの設定
 
@@ -181,17 +184,20 @@ PRを自動承認する `.github/workflows/ai-codeball-approver.yml`（Codeball,
 - **Tavily Search APIの検索深度**: 全てのワークフローで `search_depth` を `basic` に設定している。`advanced` はクレジット消費が激しくなるが、技術検索では `basic` で十分な鮮度の情報が得られるためコスト削減を優先している。
 - **タイムアウトの設定**: 外部APIへのFetchリクエストに対し、Tavily Search APIには30秒、GitHub Models APIには120秒の `AbortSignal.timeout` を設定し、無応答によるGitHub Actionsランナーの滞留（ハング）を防止している。
 
-## 新規: AI PR Search Context の設定
+## 削除: AI PR Search Context について
 
-PR のタイトルをもとに DuckDuckGo 検索 (`ddgs`) で関連情報を集め、PR にコメントする `.github/workflows/ai-pr-search-context.yml` を追加しました。検索する `search` ジョブは `contents: read` のみで動作し、コメントを投稿する `post-comment` ジョブだけが `pull-requests: write` を持ちます。fork からの PR では投稿ジョブをスキップします。
+PR のタイトルをもとに DuckDuckGo 検索 (`ddgs`) で関連情報を集め、PR にコメントする `.github/workflows/ai-pr-search-context.yml` を導入していましたが、削除しました（Issue #1023）。
+検索語は PR のタイトルに `generative AI CI/CD trends ... 2024 2025` という固定の語を足したもので、PR の内容と関係しない記事が貼られていました。
+2026-11-07 を最後にコメントは投稿されておらず、2026-12-09〜12-12 の実行のうち完走した 27 回は、すべて検索結果 0 件でした。
+検索スクリプトは検索の失敗を 0 件として終了コード 0 で返すため、ワークフローは失敗せず、0 件が続いていることに気付けませんでした。
+検索スクリプト `scripts/ai-pr-context-search.py` と、その依存を固定していた `requirements-ddgs.txt` も、ほかに使う箇所がないため削除しました。
 
-1. **GitHub Secretsの設定**
-   - 設定は不要。`ddgs` は API キー不要で完全に無料で利用できる。投稿には既定の `GITHUB_TOKEN` を使用する。
+## 削除: Pollen Supply Chain Scan について
 
-## 新規: Pollen Supply Chain Scan の設定
+`Bantuson/pollen`（Perplexity AI のサプライチェーンスキャナ Bumblebee の派生版）で依存関係の一覧を集める `.github/workflows/pollen-scan.yml` を導入していましたが、削除しました（Issue #1023）。
+Pollen が疑わしいパッケージを検出するのは、`--exposure-catalog` で照合用のカタログを渡したときだけです。
+本リポジトリはカタログを渡しておらず、Pollen 本体もカタログを同梱していない（`threat_intel/` は空で、別のツール Beekeeper から配布する設計）ため、検出は常に 0 件でした。
+走査の異常終了も警告に変えて成功させていたため、このワークフローの結果で判断できることはありませんでした。
+依存関係の既知の脆弱性は、`osv-scanner.yml`（結果を Security タブへ送る）・`dependency-review.yml`（PR で追加・更新される依存を調べる）・`trivy.yml` が調べています。
 
-Perplexity AIが開発したサプライチェーンスキャナBumblebeeの派生版であり、GitHub Actions等のCI環境にも対応した `Bantuson/pollen` を利用した `.github/workflows/pollen-scan.yml` を追加しました。
-このツールの収集対象は、npmのパッケージに限りません。AI開発で利用が拡大しているMCPサーバーやエディタ拡張機能なども対象です。依存関係インベントリを読み取り専用で高速に収集し、artifactとして保存します（`--exposure-catalog` 未設定のため、疑わしいパッケージ（サプライチェーンリスク）の判定自体は行いません）。
-
-1. **追加の設定等**
-   - 外部へ通信せず、ソースファイルも読み取らない安全な設計（Go 1.25+ で標準ライブラリのみ使用）のため、追加のAPIキー等の設定は不要。
+再導入する場合は、照合用のカタログを維持する方法を決めたうえで、検出が 1 件以上あるとき、または走査が完了しなかったときにジョブを失敗させてください。

@@ -372,6 +372,8 @@ describe('reducer 保険統合', () => {
 // ── 持ち主の移転 ──
 
 describe('持ち主が変わった物件の保険とポイズンピル', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   /**
    * 3 人のゲームを始め、物件に持ち主・保険・ポイズンピルを付ける。
    *
@@ -508,6 +510,8 @@ describe('持ち主が変わった物件の保険とポイズンピル', () => {
 
   it('破産で債権者に渡った物件から外れる', () => {
     const state = setup({ mediterranean: 'player-0', oriental: 'player-1' });
+    // 破産は手番終了時の処理を通るため、残る物件が火災で消えないよう乱数を固定する
+    vi.spyOn(randomModule, 'getSecureRandomInt').mockReturnValue(99);
     const next = gameReducer(state, {
       type: 'DECLARE_BANKRUPTCY',
       creditorId: 'player-1',
@@ -519,6 +523,8 @@ describe('持ち主が変わった物件の保険とポイズンピル', () => {
 
   it('破産で銀行に戻った物件から外れる', () => {
     const state = setup({ mediterranean: 'player-0', oriental: 'player-1' });
+    // 破産は手番終了時の処理を通るため、残る物件が火災で消えないよう乱数を固定する
+    vi.spyOn(randomModule, 'getSecureRandomInt').mockReturnValue(99);
     const next = gameReducer(state, {
       type: 'DECLARE_BANKRUPTCY',
       creditorId: null,
