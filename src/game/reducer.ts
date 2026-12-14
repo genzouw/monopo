@@ -8,6 +8,7 @@ import type {
   Card,
   PropertyState,
   AuctionState,
+  TurnPhase,
   VCInvestment,
 } from './types';
 import { createInitialPlayer } from './types';
@@ -334,6 +335,17 @@ function isPurchasableSpace(
   return propState !== undefined && propState.ownerId === null;
 }
 
+/**
+ * 強制売却・競売・ダイアログなどの中断が終わったときに戻るフェーズを返す。
+ * さいころを振る前に中断した手番は、振る前に戻す。
+ *
+ * @param dice - 中断が終わった時点のさいころの状態
+ * @returns 振った後なら `endTurn`、振る前なら `roll`
+ */
+function phaseAfterInterruption(dice: GameState['dice']): TurnPhase {
+  return dice.rolled ? 'endTurn' : 'roll';
+}
+
 function nextActivePlayer(players: Player[], currentIndex: number): number {
   const total = players.length;
   let next = (currentIndex + 1) % total;
@@ -358,6 +370,230 @@ function checkWinner(players: Player[]): string | null {
     }
   }
   return activeCount === 1 ? activeId : null;
+}
+
+/**
+ * 景気が切り替わったときに手番の告知へ添えるメッセージを返す。
+ *
+ * @param state - 株式機能の有無を判定する状態
+ * @param prevStatus - 切り替え前の景気
+ * @param newStatus - 切り替え後の景気
+ * @returns 景気が変わらなければ空文字
+ */
+function economyChangeMessage(
+  state: GameState,
+  prevStatus: EconomyStatus,
+  newStatus: EconomyStatus,
+): string {
+  if (newStatus === prevStatus) return '';
+  // 金融危機に突入した場合: 株式機能 ON のときだけ株価暴落をアナウンスする。
+  // 暴落自体は景気乗数（crisis=0.4 倍）として実効株価に反映され、
+  // 景気回復とともに自動的に元の水準へ戻る。
+  // 株式機能 OFF のときは存在しない株価暴落をアナウンスしないよう、汎用文言にする。
+  if (newStatus === 'crisis') {
+    return isStocksEnabled(state)
+      ? ' ⚠️金融危機！株価が暴落したよ！'
+      : ' ⚠️金融危機！景気が急変したよ！';
+  }
+  const statusNames: Record<EconomyStatus, string> = {
+    boom: '好況',
+    normal: '通常',
+    recession: '不況',
+    crisis: '金融危機',
+  };
+  return ` 📊景気が${statusNames[newStatus]}になったよ！`;
+}
+
+/**
+ * P2-a 拡張: 景気サイクルを更新する。
+ * 株価は景気の影響を受けない基準価格として保持し、実効価格は売買・表示時に
+ * getEffectiveStockPrice で景気乗数を掛けて算出する。よって景気遷移で
+ * stockMarket 自体を書き換えることはない（不況→回復で実効株価が自動回復する）。
+ *
+ * @param state - 手番終了前の状態
+ * @param nextTurnCount - 進めた後の手番数
+ * @returns 更新後の景気と、手番の告知へ添えるメッセージ
+ */
+function advanceEconomy(
+  state: GameState,
+  nextTurnCount: number,
+): { economyStatus: GameState['economyStatus']; economyMessage: string } {
+  const prevStatus = state.economyStatus;
+  if (
+    !isMacroEconomyEnabled(state) ||
+    !prevStatus ||
+    !shouldUpdateEconomy(nextTurnCount)
+  ) {
+    return { economyStatus: prevStatus, economyMessage: '' };
+  }
+  const economyStatus = transitionEconomy(prevStatus, getSecureRandom());
+  return {
+    economyStatus,
+    economyMessage: economyChangeMessage(state, prevStatus, economyStatus),
+  };
+}
+
+/**
+ * 行動経済学拡張: バブルの崩壊判定。
+ *
+ * @param state - 手番終了前の状態
+ * @param nextTurnCount - 進めた後の手番数
+ * @param economyStatus - 景気更新後の景気
+ * @returns 状態へ反映する差分とイベントのメッセージ。
+ *   機能 OFF のときはキーも付けず、状態を既存挙動と同一に保つ
+ */
+function advanceBehavioralBias(
+  state: GameState,
+  nextTurnCount: number,
+  economyStatus: GameState['economyStatus'],
+): {
+  patch: { behavioralBias?: BehavioralBiasState };
+  messages: string[];
+} {
+  if (!isBehavioralBiasActive(state.features)) {
+    return { patch: {}, messages: [] };
+  }
+  const advanced = advanceBiasTurn(
+    state.behavioralBias ?? createInitialBiasState(),
+    nextTurnCount,
+    isMacroEconomyEnabled(state) ? economyStatus : undefined,
+  );
+  return {
+    patch: { behavioralBias: advanced.state },
+    messages: advanced.events.map((ev) => ev.message),
+  };
+}
+
+/**
+ * 適用した順の状態を比べて、書き換わったメッセージを集める。
+ *
+ * @param states - 手番終了時の処理を適用した順の状態
+ * @returns 直前の状態から変わったメッセージ
+ */
+function changedMessages(states: GameState[]): string[] {
+  return states
+    .slice(1)
+    .filter((next, i) => next.message !== states[i]?.message)
+    .map((next) => next.message);
+}
+
+/**
+ * 手番を 1 つ数えて手番終了時の処理（資産イベント・景気・保険・行動バイアス）を適用し、
+ * 次の破産していないプレイヤーの手番をさいころを振る前から始める。
+ * VC の精算は出目の合計を使うため、出目を戻すのは処理の後にする。
+ * さいころを振らずに終わる手番では、満期の VC を次に振った手番の終わりまで持ち越す。
+ * `message` は呼び出し側が組み立てる。
+ *
+ * @param state - 締めくくる手番の出目を持った状態
+ * @returns 次の手番の状態と、表示が必要な資産イベントと景気のメッセージ
+ */
+function advanceTurn(state: GameState): {
+  state: GameState;
+  eventMessages: string[];
+  economyMessage: string;
+} {
+  const nextTurnCount = (state.turnCount ?? 0) + 1;
+  // P3 拡張: 新アセットクラスの処理
+  const stateAfterAlt = state.features?.altAssets
+    ? applyAltAssetsEndTurn(state, nextTurnCount)
+    : state;
+
+  const nextIndex = nextActivePlayer(
+    stateAfterAlt.players,
+    stateAfterAlt.currentPlayerIndex,
+  );
+
+  const { economyStatus, economyMessage } = advanceEconomy(
+    state,
+    nextTurnCount,
+  );
+
+  // P2-c 拡張: 保険システム（featureFlag OFF 時は完全スキップ）
+  const stateAfterInsurance = isInsuranceEnabled(stateAfterAlt)
+    ? applyInsuranceOnEndTurn(stateAfterAlt, nextTurnCount)
+    : stateAfterAlt;
+
+  // turnCount を進めた後の値と、景気更新後の景気で呼ぶ
+  const bias = advanceBehavioralBias(state, nextTurnCount, economyStatus);
+
+  // 資産イベント（VC満期・ESG配当・保険料徴収・火災）のメッセージは
+  // ターン告知で上書きすると一度も表示されず、物件消滅などが無通知になる。
+  // 告知の前に連結して必ず表示する。
+  const eventMessages = [
+    ...changedMessages([state, stateAfterAlt, stateAfterInsurance]),
+    ...bias.messages,
+  ];
+
+  return {
+    state: {
+      ...stateAfterInsurance,
+      currentPlayerIndex: nextIndex,
+      turnPhase: 'roll',
+      turnCount: nextTurnCount,
+      dice: { values: [1, 1], doubles: 0, rolled: false },
+      economyStatus,
+      ...bias.patch,
+    },
+    eventMessages,
+    economyMessage,
+  };
+}
+
+/**
+ * 破産を反映したプレイヤー一覧で勝者を判定し、手番を締めくくる。
+ * 勝者が決まらなければ、破産者の手番も 1 つ数えて手番終了時の処理を適用してから、
+ * 次の破産していないプレイヤーの手番をさいころを振る前から始める。
+ * 破産したプレイヤーのゾロ目の回数は持ち越さないため、破産者に手番が戻ることはない。
+ * 手番が移った先にも所持金マイナスの判定を当て、案内が出る場合も破産と手番終了時の通知を残す。
+ *
+ * @param state - 破産を反映する前の状態
+ * @param players - 破産を反映したプレイヤー一覧
+ * @param bankruptName - 破産したプレイヤーの名前
+ * @returns 勝者の判定と手番の移動を反映した状態
+ */
+function passTurnAfterBankruptcy(
+  state: GameState,
+  players: Player[],
+  bankruptName: string,
+): GameState {
+  const bankrupted: GameState = {
+    ...state,
+    players,
+    auction: null,
+    trade: null,
+  };
+  const winnerId = checkWinner(players);
+  const winner = players.find((p) => p.id === winnerId);
+
+  if (winner) {
+    return {
+      ...bankrupted,
+      phase: 'finished',
+      turnPhase: 'roll',
+      dice: { values: [1, 1], doubles: 0, rolled: false },
+      winnerId,
+      message: `${winner.name}のかちだよ！🎉`,
+    };
+  }
+
+  const {
+    state: nextState,
+    eventMessages,
+    economyMessage,
+  } = advanceTurn(bankrupted);
+
+  const passed: GameState = {
+    ...nextState,
+    message:
+      [`${bankruptName}ははさんしたよ…`, ...eventMessages].join(' ') +
+      economyMessage,
+  };
+  // 手番以外のプレイヤーもカードの支払いで所持金がマイナスになるため、移った先も判定する。
+  // 再帰のたびに破産していないプレイヤーが減り、勝者が決まると判定に進まないので止まる
+  const settled = checkNegativeMoney(passed);
+  if (settled === passed) return passed;
+  // 移った先の案内で上書きすると、確定した破産や火災などの通知が一度も表示されない
+  return { ...settled, message: `${passed.message} ${settled.message}` };
 }
 
 /**
@@ -393,7 +629,7 @@ function checkNegativeMoney(state: GameState): GameState {
       if (updatedPlayer.money >= 0) {
         return {
           ...workingState,
-          turnPhase: 'endTurn',
+          turnPhase: phaseAfterInterruption(workingState.dice),
           message: `${updatedPlayer.name}のアセットを売って借金を返したよ！`,
         };
       }
@@ -417,18 +653,11 @@ function checkNegativeMoney(state: GameState): GameState {
     p.id === currentPlayerAfter.id ? { ...p, isBankrupt: true, money: 0 } : p,
   );
 
-  const winnerId = checkWinner(newPlayers);
-
-  return {
-    ...workingState,
-    players: newPlayers,
-    phase: winnerId ? 'finished' : workingState.phase,
-    winnerId: winnerId ?? workingState.winnerId,
-    turnPhase: 'endTurn',
-    message: winnerId
-      ? `${newPlayers.find((p) => p.id === winnerId)!.name}のかちだよ！🎉`
-      : `${currentPlayerAfter.name}ははさんしたよ…`,
-  };
+  return passTurnAfterBankruptcy(
+    workingState,
+    newPlayers,
+    currentPlayerAfter.name,
+  );
 }
 
 function drawCard(
@@ -828,16 +1057,26 @@ export function createInitialGameState(): GameState {
 // ── Reducer ──
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
+  // 勝者が決まった後は、状態を作り直すアクションしか受け付けない。
+  // ゲームは破産者が手番のまま終わるため、受け付けると破産者がさいころを振って物件を買える
+  if (
+    state.phase === 'finished' &&
+    action.type !== 'START_GAME' &&
+    action.type !== 'RESUME_GAME'
+  ) {
+    return state;
+  }
+
   const result = gameReducerInner(state, action);
   if (result.phase !== 'playing') return result;
 
-  // forceSell中にプラスになったらendTurnに戻す
+  // forceSell中にプラスになったら、中断前の進行に戻す
   if (result.turnPhase === 'forceSell') {
     const player = getCurrentPlayer(result);
     if (player.money >= 0) {
       return {
         ...result,
-        turnPhase: 'endTurn',
+        turnPhase: phaseAfterInterruption(result.dice),
         message: 'おかねがプラスにもどったよ！',
       };
     }
@@ -852,7 +1091,17 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
   if (result.turnPhase === 'auction') return result;
 
   // 通常時の所持金マイナスチェック
-  return checkNegativeMoney(result);
+  const settled = checkNegativeMoney(result);
+
+  // 刑務所のロールの罰金で破産すると、手番が移ってさいころが戻り、出目が画面に残らないため通知に含める
+  if (
+    action.type === 'ROLL_FOR_JAIL' &&
+    settled.currentPlayerIndex !== result.currentPlayerIndex
+  ) {
+    const [d1, d2] = result.dice.values;
+    return { ...settled, message: `${d1}と${d2}がでたよ！${settled.message}` };
+  }
+  return settled;
 }
 
 function gameReducerInner(state: GameState, action: GameAction): GameState {
@@ -1144,7 +1393,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
             ...transferred,
             players: newPlayers,
             auction: null,
-            turnPhase: 'endTurn',
+            turnPhase: phaseAfterInterruption(state.dice),
             message: `${winner.name}が$${auction.currentBid}で${space.name}を落札したよ！`,
           };
         }
@@ -1178,7 +1427,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
             ]),
             players: newPlayers,
             auction: null,
-            turnPhase: 'endTurn',
+            turnPhase: phaseAfterInterruption(state.dice),
             message: `だれも買わなかったよ。${space.name}は$${auction.currentBid}で空き地になったよ！`,
           };
         }
@@ -1187,7 +1436,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         return {
           ...state,
           auction: null,
-          turnPhase: 'endTurn',
+          turnPhase: phaseAfterInterruption(state.dice),
           message: 'だれも入札しなかったよ。競売おわり！',
         };
       }
@@ -1475,8 +1724,10 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       return { ...state, turnPhase: 'build' };
     }
     case 'CLOSE_BUILD_DIALOG': {
-      const phase = state.dice.rolled ? 'endTurn' : 'roll';
-      return { ...state, turnPhase: phase };
+      return {
+        ...state,
+        turnPhase: phaseAfterInterruption(state.dice),
+      };
     }
 
     // ── OPEN/CLOSE_SELL_DIALOG ──
@@ -1484,8 +1735,10 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       return { ...state, turnPhase: 'sell' };
     }
     case 'CLOSE_SELL_DIALOG': {
-      const phase = state.dice.rolled ? 'endTurn' : 'roll';
-      return { ...state, turnPhase: phase };
+      return {
+        ...state,
+        turnPhase: phaseAfterInterruption(state.dice),
+      };
     }
 
     // ── OPEN_TRADE_DIALOG ──
@@ -1505,8 +1758,11 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
     }
 
     case 'CLOSE_TRADE_DIALOG': {
-      const phase = state.dice.rolled ? 'endTurn' : 'roll';
-      return { ...state, trade: null, turnPhase: phase };
+      return {
+        ...state,
+        trade: null,
+        turnPhase: phaseAfterInterruption(state.dice),
+      };
     }
 
     // ── PROPOSE_TRADE ──
@@ -1588,7 +1844,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         ...transferred,
         players: newPlayers,
         trade: null,
-        turnPhase: state.dice.rolled ? 'endTurn' : 'roll',
+        turnPhase: phaseAfterInterruption(state.dice),
         message: `とりひきがせいりつしたよ！`,
       };
     }
@@ -1598,7 +1854,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         trade: null,
-        turnPhase: state.dice.rolled ? 'endTurn' : 'roll',
+        turnPhase: phaseAfterInterruption(state.dice),
         message: `とりひきをことわったよ`,
       };
     }
@@ -1728,25 +1984,11 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         return p;
       });
 
-      const winnerId = checkWinner(newPlayers);
-      const newPhase = winnerId ? 'finished' : state.phase;
-      const nextIndex = nextActivePlayer(newPlayers, state.currentPlayerIndex);
-
-      return {
-        ...state,
-        ...transferred,
-        players: newPlayers,
-        phase: newPhase,
-        currentPlayerIndex: winnerId ? state.currentPlayerIndex : nextIndex,
-        auction: null,
-        trade: null,
-        turnPhase: 'roll',
-        dice: { values: [1, 1], doubles: 0, rolled: false },
-        winnerId,
-        message: winnerId
-          ? `${newPlayers.find((p) => p.id === winnerId)!.name}のかちだよ！`
-          : `${player.name}ははさんしたよ…`,
-      };
+      return passTurnAfterBankruptcy(
+        { ...state, ...transferred },
+        newPlayers,
+        player.name,
+      );
     }
 
     // ── END_TURN ──
@@ -1765,87 +2007,12 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         };
       }
 
-      const nextTurnCount = (state.turnCount ?? 0) + 1;
-      const diceSum = state.dice.values[0] + state.dice.values[1];
-
-      // P3 拡張: 新アセットクラスの処理
-      let stateAfterAlt = state;
-      if (state.features?.altAssets) {
-        stateAfterAlt = applyAltAssetsEndTurn(state, nextTurnCount, diceSum);
-      }
-
-      const nextIndex = nextActivePlayer(
-        stateAfterAlt.players,
-        stateAfterAlt.currentPlayerIndex,
-      );
-      const nextPlayer = getPlayerAt(stateAfterAlt.players, nextIndex);
-
-      // P2-a 拡張: 景気サイクル更新
-      let newEconomyStatus = state.economyStatus;
-      // 株価は景気の影響を受けない基準価格として保持し、実効価格は売買・表示時に
-      // getEffectiveStockPrice で景気乗数を掛けて算出する。よって景気遷移で
-      // stockMarket 自体を書き換えることはない（不況→回復で実効株価が自動回復する）。
-      const newStockMarket = state.stockMarket;
-      let economyMessage = '';
-
-      if (isMacroEconomyEnabled(state) && newEconomyStatus) {
-        if (shouldUpdateEconomy(nextTurnCount)) {
-          const prevStatus = newEconomyStatus;
-          newEconomyStatus = transitionEconomy(
-            newEconomyStatus,
-            getSecureRandom(),
-          );
-          // 金融危機に突入した場合: 株式機能 ON のときだけ株価暴落をアナウンスする。
-          // 暴落自体は景気乗数（crisis=0.4 倍）として実効株価に反映され、
-          // 景気回復とともに自動的に元の水準へ戻る。
-          // 株式機能 OFF のときは存在しない株価暴落をアナウンスしないよう、汎用文言にする。
-          if (newEconomyStatus === 'crisis' && prevStatus !== 'crisis') {
-            economyMessage = isStocksEnabled(state)
-              ? ' ⚠️金融危機！株価が暴落したよ！'
-              : ' ⚠️金融危機！景気が急変したよ！';
-          } else if (newEconomyStatus !== prevStatus) {
-            const statusNames: Record<EconomyStatus, string> = {
-              boom: '好況',
-              normal: '通常',
-              recession: '不況',
-              crisis: '金融危機',
-            };
-            economyMessage = ` 📊景気が${statusNames[newEconomyStatus]}になったよ！`;
-          }
-        }
-      }
-
-      // P2-c 拡張: 保険システム（featureFlag OFF 時は完全スキップ）
-      let stateAfterInsurance = stateAfterAlt;
-      if (isInsuranceEnabled(stateAfterAlt)) {
-        stateAfterInsurance = applyInsuranceOnEndTurn(
-          stateAfterAlt,
-          nextTurnCount,
-        );
-      }
-
-      // 資産イベント（VC満期・ESG配当・保険料徴収・火災）のメッセージは
-      // ターン告知で上書きすると一度も表示されず、物件消滅などが無通知になる。
-      // 告知の前に連結して必ず表示する。
-      const eventMessages: string[] = [];
-      if (stateAfterAlt.message !== state.message) {
-        eventMessages.push(stateAfterAlt.message);
-      }
-      if (stateAfterInsurance.message !== stateAfterAlt.message) {
-        eventMessages.push(stateAfterInsurance.message);
-      }
-      // 行動経済学拡張: バブルの崩壊判定。turnCount を進めた後の値と、景気更新後の景気で呼ぶ。
-      // 機能 OFF のときはキーも付けず、状態を既存挙動と同一に保つ。
-      let biasPatch: { behavioralBias: BehavioralBiasState } | null = null;
-      if (isBehavioralBiasActive(state.features)) {
-        const advanced = advanceBiasTurn(
-          state.behavioralBias ?? createInitialBiasState(),
-          nextTurnCount,
-          isMacroEconomyEnabled(state) ? newEconomyStatus : undefined,
-        );
-        biasPatch = { behavioralBias: advanced.state };
-        for (const ev of advanced.events) eventMessages.push(ev.message);
-      }
+      const {
+        state: nextState,
+        eventMessages,
+        economyMessage,
+      } = advanceTurn(state);
+      const nextPlayer = getCurrentPlayer(nextState);
       const turnAnnouncement =
         (nextPlayer.inJail
           ? `${nextPlayer.name}のばんだよ！刑務所にいるよ`
@@ -1853,14 +2020,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         economyMessage;
 
       return {
-        ...stateAfterInsurance,
-        currentPlayerIndex: nextIndex,
-        turnPhase: 'roll',
-        turnCount: nextTurnCount,
-        dice: { values: [1, 1], doubles: 0, rolled: false },
-        economyStatus: newEconomyStatus,
-        stockMarket: newStockMarket,
-        ...(biasPatch ?? {}),
+        ...nextState,
         message: [...eventMessages, turnAnnouncement].join(' '),
       };
     }
@@ -1868,6 +2028,18 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
     // ── RESUME_GAME ──
     case 'RESUME_GAME': {
       const saved = action.savedState;
+      // 破産者に手番が残ったまま保存されたゲームは、次の手番へ移す。
+      // そのまま復元すると、破産者がさいころを振って物件を買える
+      if (saved.phase === 'playing') {
+        const player = getCurrentPlayer(saved);
+        if (player.isBankrupt) {
+          return passTurnAfterBankruptcy(
+            { ...saved, currentCard: null },
+            saved.players,
+            player.name,
+          );
+        }
+      }
       // 移動中の保存データは、ここで移動を完了させる。FINISH_MOVING を送るのは
       // さいころの演出の完了だけで、復元後は演出が走らないため、そのままだと進行できない。
       return saved.turnPhase === 'moving'
@@ -1882,8 +2054,10 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
     }
     case 'CLOSE_STOCK_DIALOG': {
       if (state.turnPhase !== 'stock') return state;
-      const phase = state.dice.rolled ? 'endTurn' : 'roll';
-      return { ...state, turnPhase: phase };
+      return {
+        ...state,
+        turnPhase: phaseAfterInterruption(state.dice),
+      };
     }
     case 'BUY_STOCK': {
       const player = getCurrentPlayer(state);
@@ -1927,8 +2101,10 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
     }
     case 'CLOSE_ALT_ASSET_DIALOG': {
       if (state.turnPhase !== 'altAsset') return state;
-      const phase = state.dice.rolled ? 'endTurn' : 'roll';
-      return { ...state, turnPhase: phase };
+      return {
+        ...state,
+        turnPhase: phaseAfterInterruption(state.dice),
+      };
     }
     case 'BUY_CRYPTO': {
       if (!state.features?.altAssets) return state;
@@ -2264,109 +2440,142 @@ function createCryptoSeed(): number {
   return getSecureRandomInt(0, CRYPTO_SEED_MAX);
 }
 
-// ── P3 ヘルパー: END_TURN 時の新アセットクラス処理 ──
+// ── P3 ヘルパー: 手番終了時の新アセットクラス処理 ──
+
 /**
- * END_TURN 時に、暗号資産の価格更新・VC の満期判定・ESG の配当支払いをまとめて行う。
+ * 暗号資産の価格を更新する。
+ *
+ * @param player - 更新前のプレイヤー
+ * @param nextTurnCount - 進めた後の手番数
+ * @param cryptoSeed - 値動きに混ぜるゲームごとのシード
+ * @returns 価格が変わらなければ同じ参照のプレイヤー
+ */
+function updateCryptoPrice(
+  player: Player,
+  nextTurnCount: number,
+  cryptoSeed: number,
+): Player {
+  const holding = player.cryptoHolding;
+  if (!holding) return player;
+  const newPrice = calculateNextCryptoPrice(
+    holding.currentPrice,
+    holding.initialPrice,
+    nextTurnCount,
+    player.id,
+    cryptoSeed,
+  );
+  if (newPrice === holding.currentPrice) return player;
+  return { ...player, cryptoHolding: { ...holding, currentPrice: newPrice } };
+}
+
+/**
+ * 満期を迎えた VC 投資の結果を表す文言を返す。
+ *
+ * @param result - 精算結果
+ * @param amount - 投資額
+ * @returns 表示用の結果
+ */
+function vcResultText(
+  result: ReturnType<typeof resolveVCInvestment>,
+  amount: number,
+): string {
+  if (result.type === 'unicorn') return '大成功（10倍）';
+  if (result.type === 'bankrupt') return '倒産（全額消失）';
+  return result.payout > amount ? '一部回収（+50%）' : '一部回収（-50%）';
+}
+
+/**
+ * 満期を迎えた VC 投資を精算し、結果のメッセージを `messages` に追加する。
+ *
+ * @param player - 精算前のプレイヤー
+ * @param nextTurnCount - 進めた後の手番数
+ * @param diceSum - 出目の合計。さいころを振っていない手番は null
+ * @param messages - メッセージの追加先
+ * @returns 精算がなければ同じ参照のプレイヤー
+ */
+function settleVCInvestments(
+  player: Player,
+  nextTurnCount: number,
+  diceSum: number | null,
+  messages: string[],
+): Player {
+  if (diceSum === null) return player;
+  const investments = player.vcInvestments ?? [];
+  const matured = investments.filter((vc) => isVCMatured(vc, nextTurnCount));
+  if (matured.length === 0) return player;
+
+  let totalPayout = 0;
+  for (const vc of matured) {
+    const result = resolveVCInvestment(vc.amount, diceSum);
+    totalPayout += result.payout;
+    messages.push(
+      `${player.name}のVC投資が満期を迎え、${vcResultText(result, vc.amount)}で$${result.payout}を受け取りました。`,
+    );
+  }
+  const remaining = investments.filter((vc) => !matured.includes(vc));
+  return {
+    ...player,
+    money: player.money + totalPayout,
+    vcInvestments: remaining.length > 0 ? remaining : undefined,
+  };
+}
+
+/**
+ * ESG 配当（購入から ESG_DIVIDEND_INTERVAL ターンごと）を支払い、
+ * メッセージを `messages` に追加する。
+ *
+ * @param player - 支払い前のプレイヤー
+ * @param nextTurnCount - 進めた後の手番数
+ * @param messages - メッセージの追加先
+ * @returns 配当がなければ同じ参照のプレイヤー
+ */
+function payESGDividends(
+  player: Player,
+  nextTurnCount: number,
+  messages: string[],
+): Player {
+  const dividendTotal = (player.esgHoldings ?? [])
+    .filter((h) => isESGDividendTurn(nextTurnCount - h.investedTurn))
+    .reduce((sum, h) => sum + calculateESGDividend(h), 0);
+  if (dividendTotal <= 0) return player;
+  messages.push(
+    `${player.name}にESG投資の配当金$${dividendTotal}が支払われました。`,
+  );
+  return { ...player, money: player.money + dividendTotal };
+}
+
+/**
+ * 暗号資産価格更新・VC満期判定・ESG配当支払いを一括処理する。
  * 状態にシードが無いときは新しく作って保存するため、その場合だけ結果が乱数に依存する。
  *
- * @param state - 現在のゲーム状態
- * @param nextTurnCount - 次のターン番号
- * @param diceSum - このターンのサイコロの合計（VC の満期判定に使う）
- * @returns 更新後のゲーム状態。変更が無ければ `state` をそのまま返す
+ * @param state - 締めくくる手番の出目を持った状態
+ * @param nextTurnCount - 進めた後の手番数
+ * @returns 変化がなければ同じ参照の状態
  */
 function applyAltAssetsEndTurn(
   state: GameState,
   nextTurnCount: number,
-  diceSum: number,
 ): GameState {
+  // 振る前の出目は初期値のままなので、VC の精算には使わない
+  const diceSum = state.dice.rolled
+    ? state.dice.values[0] + state.dice.values[1]
+    : null;
   const messages: string[] = [];
-  let playersChanged = false;
   // シードの無い保存データ（シード導入前のもの・不正な値を捨てたもの）は、ここで作って保存する
   const cryptoSeed = state.cryptoSeed ?? createCryptoSeed();
 
   const players = state.players.map((p) => {
     if (p.isBankrupt) return p;
-    let updated = p;
-    let playerChanged = false;
-
-    // 暗号資産価格の更新
-    if (p.cryptoHolding) {
-      const newPrice = calculateNextCryptoPrice(
-        p.cryptoHolding.currentPrice,
-        p.cryptoHolding.initialPrice,
-        nextTurnCount,
-        p.id,
-        cryptoSeed,
-      );
-      if (p.cryptoHolding && newPrice !== p.cryptoHolding.currentPrice) {
-        updated = { ...p };
-        playerChanged = true;
-        updated.cryptoHolding = {
-          ...p.cryptoHolding,
-          currentPrice: newPrice,
-        };
-      }
-    }
-
-    // VC 満期チェックと精算
-    if (updated.vcInvestments && updated.vcInvestments.length > 0) {
-      let totalPayout = 0;
-      const remaining: VCInvestment[] = [];
-      let maturedCount = 0;
-      for (const vc of updated.vcInvestments) {
-        if (isVCMatured(vc, nextTurnCount)) {
-          maturedCount++;
-          const res = resolveVCInvestment(vc.amount, diceSum);
-          totalPayout += res.payout;
-          const resultText =
-            res.type === 'unicorn'
-              ? '大成功（10倍）'
-              : res.type === 'bankrupt'
-                ? '倒産（全額消失）'
-                : res.payout > vc.amount
-                  ? '一部回収（+50%）'
-                  : '一部回収（-50%）';
-          messages.push(
-            `${p.name}のVC投資が満期を迎え、${resultText}で$${res.payout}を受け取りました。`,
-          );
-        } else {
-          remaining.push(vc);
-        }
-      }
-      if (maturedCount > 0) {
-        if (!playerChanged) {
-          updated = { ...p };
-          playerChanged = true;
-        }
-        updated.money += totalPayout;
-        updated.vcInvestments = remaining.length > 0 ? remaining : undefined;
-      }
-    }
-
-    // ESG 配当（購入から ESG_DIVIDEND_INTERVAL ターンごと）
-    if (updated.esgHoldings && updated.esgHoldings.length > 0) {
-      const dividendTotal = updated.esgHoldings.reduce((sum, h) => {
-        const turnsHeld = nextTurnCount - h.investedTurn;
-        if (isESGDividendTurn(turnsHeld)) {
-          return sum + calculateESGDividend(h);
-        }
-        return sum;
-      }, 0);
-      if (dividendTotal > 0) {
-        if (!playerChanged) {
-          updated = { ...p };
-          playerChanged = true;
-        }
-        updated.money += dividendTotal;
-        messages.push(
-          `${p.name}にESG投資の配当金$${dividendTotal}が支払われました。`,
-        );
-      }
-    }
-
-    if (playerChanged) playersChanged = true;
-    return updated;
+    const priced = updateCryptoPrice(p, nextTurnCount, cryptoSeed);
+    const settled = settleVCInvestments(
+      priced,
+      nextTurnCount,
+      diceSum,
+      messages,
+    );
+    return payESGDividends(settled, nextTurnCount, messages);
   });
+  const playersChanged = players.some((p, i) => p !== state.players[i]);
 
   if (
     !playersChanged &&
@@ -2384,7 +2593,7 @@ function applyAltAssetsEndTurn(
   };
 }
 
-// ── P2-c ヘルパー: END_TURN 時の保険処理 ──
+// ── P2-c ヘルパー: 手番終了時の保険処理 ──
 // 1. 10ターン節目なら加入中物件の保険料を徴収
 // 2. 全プレイヤーの物件に対して火災チェック（2%）
 // 発火した物件は消滅し、保険あり→評価額返金、なし→スクラップ分返金
