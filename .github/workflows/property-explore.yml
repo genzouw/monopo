@@ -8,7 +8,8 @@ name: property-explore
 # 多い実行回数の探索は Vitest の既定のタイムアウト（5 秒）を超えるため、--testTimeout で延ばす。
 # 同期のテストは Vitest のタイムアウトでは止まらないので、FC_TIME_LIMIT_MS で fast-check の探索を打ち切る。
 # 打ち切ったときは「Property interrupted after <回数> tests」と seed を出して失敗する。
-# これは反例ではないので、上のコマンドの実行時間を FC_TIME_LIMIT_MS と比べる（手元と CI では処理時間が違う）。
+# これは反例ではないので、上のコマンドに --reporter=verbose を足して実行し、打ち切られたテストの所要時間を FC_TIME_LIMIT_MS と比べる
+# （上限はテストごとの探索にかかる。手元と CI では処理時間が違う）。
 # FC_TIME_LIMIT_MS は --testTimeout より短くし、遅くなった探索を打ち切りの失敗として報告させる
 #
 # shuffle ジョブは、テストファイルとファイル内のテストをランダムな順に実行して、
