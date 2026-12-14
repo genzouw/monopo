@@ -1,17 +1,35 @@
 import '@testing-library/jest-dom/vitest';
 import fc from 'fast-check';
 import { afterEach, beforeEach, vi } from 'vitest';
+import { readPositiveInt, readSeed } from './test-env';
 
 // プロパティテストは既定でシードを固定し、結果をコミットだけで決まるようにする。
 // 定期実行（property-explore.yml）は FC_SEED=random で毎回別の入力を探索する。
-// 反例の再現は、ログのシードを FC_SEED に渡して実行する
-const seed = import.meta.env.FC_SEED as string | undefined;
-const numRuns = import.meta.env.FC_NUM_RUNS as string | undefined;
+// 反例の再現は、ログのシードと同じ FC_NUM_RUNS を渡して実行する（回数が少ないと、後半で見つかった反例に届かない）。
+// FC_TIME_LIMIT_MS を指定すると、その時間で探索を打ち切って失敗にする。
+// 同期のテストは Vitest のタイムアウトでは止まらず、打ち切らないと遅くなった探索がジョブのタイムアウトまで続くため
+
+const seed = readSeed('FC_SEED', import.meta.env.FC_SEED as string | undefined);
+const numRuns = readPositiveInt(
+  'FC_NUM_RUNS',
+  import.meta.env.FC_NUM_RUNS as string | undefined,
+);
+const timeLimit = readPositiveInt(
+  'FC_TIME_LIMIT_MS',
+  import.meta.env.FC_TIME_LIMIT_MS as string | undefined,
+);
 fc.configureGlobal({
   ...fc.readConfigureGlobal(),
-  ...(seed === 'random' ? {} : { seed: Number(seed ?? 42) }),
-  ...(numRuns ? { numRuns: Number(numRuns) } : {}),
+  ...(seed === 'random' ? {} : { seed: seed ?? 42 }),
+  ...(numRuns === undefined ? {} : { numRuns }),
 });
+// configureGlobal の interruptAfterTimeLimit・markInterruptAsFailure は fast-check 4.10 で非推奨になったため、プラグインで指定する。
+// failOnInterrupt を付けないと、打ち切った探索が成功として報告される
+if (timeLimit !== undefined) {
+  fc.installGlobalPlugin(
+    fc.interruptAfterTimeLimit(timeLimit, { failOnInterrupt: true }),
+  );
+}
 
 // gameReducer に渡す状態を再帰的に凍結し、reducer が入力の状態を書き換えたら TypeError で失敗させる。
 // 書き換えは React の再描画漏れや、Strict Mode での二重適用の原因になる。

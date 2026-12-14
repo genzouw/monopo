@@ -145,4 +145,54 @@ describe('GameBoard さいころの演出中の表示', () => {
     });
     expect(nextButton.getAttribute('aria-disabled')).toBe('false');
   });
+
+  it.each([false, true])(
+    '刑務所の 3 回目の失敗で破産すると、演出後に次の手番の操作ができる（次の手番が刑務所内: %s）',
+    (nextInJail) => {
+      mockDice(1, 2);
+      const base = makeState(true);
+      const state = gameReducer(base, {
+        type: 'START_GAME',
+        playerNames: ['たろう', 'はなこ', 'じろう'],
+        playerTokens: ['🚗', '🎩', '🐶'],
+      });
+      render(
+        <Harness
+          initialState={{
+            ...state,
+            players: state.players.map((player, index) => {
+              if (index === 0) {
+                return { ...player, inJail: true, jailTurns: 2, money: 1 };
+              }
+              if (index === 1) return { ...player, inJail: nextInJail };
+              return player;
+            }),
+          }}
+        />,
+      );
+      const nextRollName = nextInJail
+        ? '🎲 ゾロ目を出して出る'
+        : '🎲 さいころをふる！';
+
+      fireEvent.click(
+        screen.getByRole('button', { name: '🎲 ゾロ目を出して出る' }),
+      );
+
+      // 演出中は、手番が移った先のプレイヤーの操作を出さない
+      expect(screen.getByText(ROLLING_LABEL)).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: '🎲 ゾロ目を出して出る' }),
+      ).toBeNull();
+
+      finishRollAnimation();
+
+      expect(screen.queryByText(ROLLING_LABEL)).toBeNull();
+      // 破産でさいころは消えるため、出目は通知に残す
+      expect(
+        screen.getByText(/1と2がでたよ！たろうははさんしたよ…/),
+      ).toBeTruthy();
+      const nextButton = screen.getByRole('button', { name: nextRollName });
+      expect(nextButton.getAttribute('aria-disabled')).not.toBe('true');
+    },
+  );
 });

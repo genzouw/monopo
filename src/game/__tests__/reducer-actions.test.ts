@@ -1,7 +1,8 @@
 import * as randomModule from '../random';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { createInitialGameState, gameReducer } from '../reducer';
-import type { GameState, Card } from '../types';
+import type { GameState, Card, Player } from '../types';
+import type { GameAction } from '../actions';
 import { itemAt, valueOf } from '../../test-utils';
 import { getSpaceAt } from '../rules';
 import { CHANCE_CARDS, COMMUNITY_CHEST_CARDS } from '../cards';
@@ -272,7 +273,11 @@ describe('オークション (PLACE_BID / PASS_AUCTION)', () => {
     let state = startedGame(3);
     state = withCurrentPlayer(state, { position: 1 });
     state = gameReducer(
-      { ...state, turnPhase: 'action' },
+      {
+        ...state,
+        dice: { ...state.dice, rolled: true },
+        turnPhase: 'action',
+      },
       { type: 'DECLINE_PURCHASE' },
     );
     // player-0 がパス → 続行、player-1 のターン
@@ -293,7 +298,11 @@ describe('オークション (PLACE_BID / PASS_AUCTION)', () => {
     let state = startedGame();
     state = withCurrentPlayer(state, { position: 1 });
     state = gameReducer(
-      { ...state, turnPhase: 'action' },
+      {
+        ...state,
+        dice: { ...state.dice, rolled: true },
+        turnPhase: 'action',
+      },
       { type: 'DECLINE_PURCHASE' },
     );
     state = gameReducer(state, { type: 'PASS_AUCTION' });
@@ -1120,7 +1129,8 @@ describe('SELL_PROPERTY', () => {
     // player-1 がパス → 全員パス → 終了
     const next = gameReducer(state, { type: 'PASS_AUCTION' });
     expect(next.auction).toBeNull();
-    expect(next.turnPhase).toBe('endTurn');
+    // さいころを振る前に出した競売なので、振る前に戻る
+    expect(next.turnPhase).toBe('roll');
     // 物件は空白地化
     expect(next.propertyStates['mediterranean']?.ownerId).toBeNull();
     // 売却者 (player-0) は startingBid (=60) を受け取り、物件を失う
@@ -1277,6 +1287,413 @@ describe('所持金マイナス時のフェーズ遷移', () => {
     expect(next.players[0]?.isBankrupt).toBe(true);
     expect(next.phase).toBe('finished');
     expect(next.winnerId).toBe('player-1');
+  });
+
+  it('ゾロ目の手番で自動破産しても、破産したプレイヤーに手番が戻らない', () => {
+    let state = startedGame(3);
+    // 位置 6（oriental）は player-1 のホテル付き物件。player-0 は家賃を払えない
+    state = withPropertyOwner(state, 'oriental', 'player-1', { houses: 5 });
+    state = {
+      ...state,
+      players: state.players.map((p) => {
+        if (p.id === 'player-0') return { ...p, money: 1, position: 0 };
+        if (p.id === 'player-1') return { ...p, properties: ['oriental'] };
+        return p;
+      }),
+    };
+    // startedGame 後にモック設定（shuffleCards にモックを消費させない）
+    vi.spyOn(randomModule, 'getSecureRandomInt')
+      .mockReturnValueOnce(3)
+      .mockReturnValueOnce(3) // 3・3 のゾロ目で位置 6 へ
+      .mockReturnValueOnce(1)
+      .mockReturnValueOnce(2); // 次の手番の出目 1・2
+
+    state = gameReducer(state, { type: 'ROLL_DICE' });
+    state = gameReducer(state, { type: 'FINISH_MOVING' });
+    expect(state.players[0]?.isBankrupt).toBe(true);
+    expect(state.phase).toBe('playing');
+    // END_TURN を送らなくても、破産した時点で次のプレイヤーに手番が移る
+    expect(state.currentPlayerIndex).toBe(1);
+
+    // 次の手番でさいころを振って物件を買うと、そのプレイヤーの持ち物になる
+    state = gameReducer(state, { type: 'ROLL_DICE' });
+    state = gameReducer(state, { type: 'FINISH_MOVING' });
+    state = gameReducer(state, { type: 'BUY_PROPERTY' });
+    expect(state.players[1]?.properties).toContain('baltic');
+    expect(state.players[0]?.properties).toEqual([]);
+    expect(state.players[0]?.money).toBe(0);
+    vi.restoreAllMocks();
+  });
+
+  it('自動破産すると、破産していない次のプレイヤーの手番がさいころを振る前から始まる', () => {
+    let state = startedGame(4);
+    state = {
+      ...state,
+      players: state.players.map((p) => {
+        if (p.id === 'player-0') return { ...p, money: -100, properties: [] };
+        if (p.id === 'player-1') return { ...p, isBankrupt: true, money: 0 };
+        return p;
+      }),
+      dice: { values: [3, 3], doubles: 1, rolled: true },
+      turnPhase: 'build',
+    };
+    const next = gameReducer(state, { type: 'CLOSE_BUILD_DIALOG' });
+    expect(next.players[0]?.isBankrupt).toBe(true);
+    expect(next.phase).toBe('playing');
+    // player-1 は破産済みなので飛ばす
+    expect(next.currentPlayerIndex).toBe(2);
+    expect(next.turnPhase).toBe('roll');
+    expect(next.dice).toEqual({ values: [1, 1], doubles: 0, rolled: false });
+  });
+
+  it('手番が移った先も所持金マイナスで物件がなければ、続けて破産してその次に移る', () => {
+    let state = startedGame(4);
+    state = {
+      ...state,
+      players: state.players.map((p) => {
+        if (p.id === 'player-0') return { ...p, money: -100, properties: [] };
+        if (p.id === 'player-1') return { ...p, money: -10, properties: [] };
+        return p;
+      }),
+    };
+    const next = gameReducer(state, { type: 'CLOSE_BUILD_DIALOG' });
+    expect(next.players[1]?.isBankrupt).toBe(true);
+    expect(next.phase).toBe('playing');
+    expect(next.currentPlayerIndex).toBe(2);
+    expect(next.turnPhase).toBe('roll');
+    // 破産した 2 人分の手番を数える
+    expect(next.turnCount).toBe(2);
+  });
+
+  it('手番が移った先が所持金マイナスで物件を持っていれば、強制売却から始まる', () => {
+    let state = startedGame(3);
+    state = withPropertyOwner(state, 'mediterranean', 'player-1');
+    state = {
+      ...state,
+      players: state.players.map((p) => {
+        if (p.id === 'player-0') return { ...p, money: -100, properties: [] };
+        if (p.id === 'player-1') {
+          return { ...p, money: -10, properties: ['mediterranean'] };
+        }
+        return p;
+      }),
+    };
+    const next = gameReducer(state, { type: 'CLOSE_BUILD_DIALOG' });
+    expect(next.currentPlayerIndex).toBe(1);
+    expect(next.turnPhase).toBe('forceSell');
+  });
+
+  it('自動破産した手番も数え、出目を戻す前に資産イベントを適用する', () => {
+    let state = startedGame(3);
+    state = {
+      ...state,
+      features: { ...state.features, altAssets: true },
+      turnCount: 9,
+      players: state.players.map((p) => {
+        if (p.id === 'player-0') return { ...p, money: -100, properties: [] };
+        if (p.id === 'player-1') {
+          return {
+            ...p,
+            money: 500,
+            esgHoldings: [{ amount: 1000, investedTurn: 0 }],
+            vcInvestments: [{ amount: 100, investedTurn: 0 }],
+          };
+        }
+        return p;
+      }),
+      dice: { values: [3, 4], doubles: 0, rolled: true },
+      turnPhase: 'build',
+    };
+    const next = gameReducer(state, { type: 'CLOSE_BUILD_DIALOG' });
+    expect(next.turnCount).toBe(10);
+    // 500 + ESG 配当 50 + VC の払戻 150（出目の合計 7）
+    expect(next.players[1]?.money).toBe(700);
+    expect(next.message).toContain('プレイヤー1ははさんしたよ…');
+    expect(next.message).toContain('配当金$50');
+    expect(next.message).toContain('$150を受け取りました');
+  });
+
+  it('移った先が強制売却に入っても、同じアクションの破産と資産イベントの通知を残す', () => {
+    const state = withPropertyOwner(
+      startedGame(3),
+      'mediterranean',
+      'player-1',
+    );
+    const next = gameReducer(
+      {
+        ...state,
+        features: { ...state.features, altAssets: true },
+        turnCount: 9,
+        message: '直前のアクションの案内',
+        players: state.players.map((p) => {
+          if (p.id === 'player-0') return { ...p, money: -100, properties: [] };
+          if (p.id === 'player-1') {
+            return { ...p, money: -100, properties: ['mediterranean'] };
+          }
+          return {
+            ...p,
+            esgHoldings: [{ amount: 1000, investedTurn: 0 }],
+          };
+        }),
+        turnPhase: 'build',
+      },
+      { type: 'CLOSE_BUILD_DIALOG' },
+    );
+    expect(next.turnPhase).toBe('forceSell');
+    expect(next.message).toContain('プレイヤー1ははさんしたよ…');
+    expect(next.message).toContain('配当金$50');
+    expect(next.message).toContain('プレイヤー2のおかねがマイナスだよ！');
+    expect(next.message).not.toContain('直前のアクションの案内');
+  });
+
+  /**
+   * 3 人のゲームで player-0 を自動破産させ、手番が移った player-1 がさいころを振る前の状態を返す。
+   *
+   * @param overrides - 破産の前に player-1 へ上書きする値
+   * @returns player-0 の自動破産を反映した状態
+   */
+  function bankruptedBeforeRoll(overrides: Partial<Player>): GameState {
+    const state = withPropertyOwner(
+      startedGame(3),
+      'mediterranean',
+      'player-1',
+    );
+    return gameReducer(
+      {
+        ...state,
+        features: { ...state.features, altAssets: true },
+        players: state.players.map((p) => {
+          if (p.id === 'player-0') return { ...p, money: -100, properties: [] };
+          if (p.id === 'player-1') return { ...p, ...overrides };
+          return p;
+        }),
+        turnPhase: 'build',
+      },
+      { type: 'CLOSE_BUILD_DIALOG' },
+    );
+  }
+
+  it.each<{ name: string; actions: GameAction[] }>([
+    {
+      name: '落札される',
+      actions: [
+        { type: 'SELL_PROPERTY', propertyId: 'mediterranean' },
+        { type: 'PLACE_BID', amount: 60 },
+        { type: 'PASS_AUCTION' },
+      ],
+    },
+    {
+      name: '入札が無い',
+      actions: [
+        { type: 'SELL_PROPERTY', propertyId: 'mediterranean' },
+        { type: 'PASS_AUCTION' },
+      ],
+    },
+  ])(
+    'さいころを振る前の強制売却で競売が「$name」でも、振る前の状態に戻る',
+    ({ actions }) => {
+      const forced = bankruptedBeforeRoll({
+        money: -10,
+        properties: ['mediterranean'],
+      });
+      expect(forced.turnPhase).toBe('forceSell');
+
+      const next = actions.reduce(gameReducer, forced);
+      expect(next.currentPlayerIndex).toBe(1);
+      expect(next.turnPhase).toBe('roll');
+    },
+  );
+
+  it('さいころを振る前の強制売却を家の売却で解消すると、振る前の状態に戻る', () => {
+    const forced = bankruptedBeforeRoll({
+      money: -10,
+      properties: ['mediterranean'],
+    });
+    const next = gameReducer(
+      {
+        ...forced,
+        propertyStates: {
+          ...forced.propertyStates,
+          mediterranean: {
+            ownerId: 'player-1',
+            houses: 1,
+            isMortgaged: false,
+          },
+        },
+      },
+      { type: 'SELL_HOUSE', propertyId: 'mediterranean' },
+    );
+    expect(next.players[1]?.money).toBeGreaterThanOrEqual(0);
+    expect(next.turnPhase).toBe('roll');
+  });
+
+  it('さいころを振る前にアセットの自動清算で解消すると、振る前の状態のままになる', () => {
+    const next = bankruptedBeforeRoll({
+      money: -10,
+      cryptoHolding: { units: 1, initialPrice: 1000, currentPrice: 1000 },
+    });
+    expect(next.currentPlayerIndex).toBe(1);
+    expect(next.players[1]?.money).toBeGreaterThanOrEqual(0);
+    expect(next.turnPhase).toBe('roll');
+  });
+
+  it('さいころを振らずに終わる手番では VC を精算せず、次に振った手番の終わりに精算する', () => {
+    const state = startedGame(4);
+    const chained = gameReducer(
+      {
+        ...state,
+        features: { ...state.features, altAssets: true },
+        turnCount: 9,
+        players: state.players.map((p) => {
+          if (p.id === 'player-0' || p.id === 'player-1') {
+            return { ...p, money: -100, properties: [] };
+          }
+          if (p.id === 'player-2') {
+            return {
+              ...p,
+              money: 500,
+              vcInvestments: [{ amount: 100, investedTurn: 6 }],
+            };
+          }
+          return p;
+        }),
+        dice: { values: [3, 4], doubles: 0, rolled: true },
+        turnPhase: 'build',
+      },
+      { type: 'CLOSE_BUILD_DIALOG' },
+    );
+    expect(chained.turnCount).toBe(11);
+    expect(chained.players[2]?.money).toBe(500);
+    expect(chained.players[2]?.vcInvestments).toHaveLength(1);
+
+    const next = gameReducer(
+      {
+        ...chained,
+        dice: { values: [2, 3], doubles: 0, rolled: true },
+        turnPhase: 'endTurn',
+      },
+      { type: 'END_TURN' },
+    );
+    expect(next.players[2]?.money).toBe(550);
+    expect(next.players[2]?.vcInvestments).toBeUndefined();
+  });
+
+  /**
+   * 修正前の版で、player-0 が破産したまま手番に残って保存された状態を返す。
+   *
+   * @param count - プレイヤーの人数
+   * @param turnPhase - 保存した時点のフェーズ
+   * @returns 手番のプレイヤーが破産している状態
+   */
+  function savedWithBankruptTurn(
+    count: number,
+    turnPhase: GameState['turnPhase'],
+  ): GameState {
+    const state = startedGame(count);
+    return {
+      ...state,
+      players: state.players.map((p) =>
+        p.id === 'player-0' ? { ...p, isBankrupt: true, money: 0 } : p,
+      ),
+      dice: { values: [3, 3], doubles: 1, rolled: turnPhase !== 'roll' },
+      currentCard: itemAt(CHANCE_CARDS, 0),
+      turnPhase,
+    };
+  }
+
+  it.each(['roll', 'moving', 'action', 'endTurn'] as const)(
+    '破産者が手番のまま %s で保存されたゲームは、再開すると次の手番に移る',
+    (turnPhase) => {
+      const next = gameReducer(createInitialGameState(), {
+        type: 'RESUME_GAME',
+        savedState: savedWithBankruptTurn(3, turnPhase),
+      });
+      expect(next.currentPlayerIndex).toBe(1);
+      expect(next.turnPhase).toBe('roll');
+      expect(next.dice).toEqual({ values: [1, 1], doubles: 0, rolled: false });
+      expect(next.currentCard).toBeNull();
+      expect(next.players[0]?.position).toBe(0);
+      expect(next.message).toContain('プレイヤー1ははさんしたよ…');
+    },
+  );
+
+  it('再開で移った先が強制売却に入っても、破産と資産イベントの通知を残す', () => {
+    const state = withPropertyOwner(
+      savedWithBankruptTurn(3, 'roll'),
+      'mediterranean',
+      'player-1',
+    );
+    const next = gameReducer(createInitialGameState(), {
+      type: 'RESUME_GAME',
+      savedState: {
+        ...state,
+        features: { ...state.features, altAssets: true },
+        turnCount: 9,
+        players: state.players.map((p) => {
+          if (p.id === 'player-1') {
+            return { ...p, money: -100, properties: ['mediterranean'] };
+          }
+          if (p.id === 'player-2') {
+            return { ...p, esgHoldings: [{ amount: 1000, investedTurn: 0 }] };
+          }
+          return p;
+        }),
+      },
+    });
+    expect(next.turnPhase).toBe('forceSell');
+    expect(next.message).toContain('プレイヤー1ははさんしたよ…');
+    expect(next.message).toContain('配当金$50');
+    expect(next.message).toContain('プレイヤー2のおかねがマイナスだよ！');
+  });
+
+  it('破産者が手番のまま保存され、残りが 1 人なら、再開するとその人の勝ちになる', () => {
+    const next = gameReducer(createInitialGameState(), {
+      type: 'RESUME_GAME',
+      savedState: savedWithBankruptTurn(2, 'roll'),
+    });
+    expect(next.phase).toBe('finished');
+    expect(next.winnerId).toBe('player-1');
+  });
+});
+
+// ── ゲーム終了後 ──
+
+describe('ゲーム終了後のアクション', () => {
+  /**
+   * 2 人のゲームで player-0 を自動破産させ、player-1 の勝ちで終えた状態を返す。
+   * 手番は破産した player-0 のまま残り、player-0 は空き物件（mediterranean）の上にいる。
+   *
+   * @returns phase が finished の状態
+   */
+  function finishedGame(): GameState {
+    const state = withCurrentPlayer(startedGame(2), {
+      money: -100,
+      properties: [],
+      position: 1,
+    });
+    return gameReducer(state, { type: 'CLOSE_BUILD_DIALOG' });
+  }
+
+  it.each([
+    { type: 'ROLL_DICE' },
+    { type: 'FINISH_MOVING' },
+    { type: 'BUY_PROPERTY' },
+    { type: 'END_TURN' },
+  ] as const)('$type を受け付けず、状態を変えない', (action) => {
+    const finished = finishedGame();
+    expect(finished.phase).toBe('finished');
+    expect(gameReducer(finished, action)).toBe(finished);
+  });
+
+  it('START_GAME で新しいゲームを始められる', () => {
+    const next = gameReducer(finishedGame(), {
+      type: 'START_GAME',
+      playerNames: ['A', 'B'],
+      playerTokens: ['🚗', '🎩'],
+    });
+    expect(next.phase).toBe('playing');
+    expect(next.winnerId).toBeNull();
+    expect(next.players.every((p) => !p.isBankrupt)).toBe(true);
   });
 });
 

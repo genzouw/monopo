@@ -22,6 +22,9 @@ reports
 src/**/*.module.css.d.ts
 src/**/*.module.css.d.ts.map
 
+# repomix.config.json の出力先（手元で repomix を実行すると生成される）
+codebase.xml
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
