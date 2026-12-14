@@ -4,6 +4,7 @@ import {
   useCallback,
   useMemo,
   useEffect,
+  useLayoutEffect,
   useId,
 } from 'react';
 import type { Dispatch } from 'react';
@@ -123,6 +124,12 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
   const positionRef = useRef(0);
   const diceRef = useRef<[number, number]>([1, 1]);
   const turnPhaseRef = useRef(state.turnPhase);
+  const messageRef = useRef<HTMLDivElement>(null);
+
+  // 前の文章でスクロールした位置が残ると、次の文章の先頭が隠れるため戻す
+  useLayoutEffect(() => {
+    if (messageRef.current) messageRef.current.scrollTop = 0;
+  }, [state.message]);
 
   useEffect(() => {
     turnPhaseRef.current = state.turnPhase;
@@ -458,8 +465,11 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
         className={`${styles.message} ${state.message ? '' : styles.messageEmpty}`}
         role="status"
         aria-live="polite"
+        ref={messageRef}
+        // あふれた文章をキーボードでもスクロールできるようにする
+        tabIndex={0}
       >
-        {state.message || ' '}
+        <span>{state.message || ' '}</span>
       </div>
 
       <PlayerPanel

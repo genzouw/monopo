@@ -27,8 +27,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  overflow-y: auto;
   box-sizing: border-box;
+}
+/* align-items: center だけだと、あふれた文章の上端がスクロール範囲の外に出るため、余白で中央に寄せる */
+.message > span {
+  margin: auto;
 }
 .messageEmpty {
   visibility: hidden;
