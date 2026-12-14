@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import fc from 'fast-check';
 import { afterEach, beforeEach, vi } from 'vitest';
+import { readPositiveInt, readSeed } from './test-env';
 
 // プロパティテストは既定でシードを固定し、結果をコミットだけで決まるようにする。
 // 定期実行（property-explore.yml）は FC_SEED=random で毎回別の入力を探索する。
@@ -8,26 +9,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 // FC_TIME_LIMIT_MS を指定すると、その時間で探索を打ち切って失敗にする。
 // 同期のテストは Vitest のタイムアウトでは止まらず、打ち切らないと遅くなった探索がジョブのタイムアウトまで続くため
 
-/**
- * 環境変数の値が正の整数であることを確かめて数値にする。
- * fast-check は numRuns が NaN や 0 だと 1 回も実行せずに成功するため、正の整数以外はエラーにする。
- *
- * @param name - 環境変数の名前（エラーメッセージに使う）
- * @param value - 環境変数の値
- * @returns 正の整数。未指定なら undefined
- */
-function readPositiveInt(
-  name: string,
-  value: string | undefined,
-): number | undefined {
-  if (value === undefined) return undefined;
-  if (!/^[1-9][0-9]*$/.test(value)) {
-    throw new Error(`${name} は正の整数で指定する: ${value}`);
-  }
-  return Number(value);
-}
-
-const seed = import.meta.env.FC_SEED as string | undefined;
+const seed = readSeed('FC_SEED', import.meta.env.FC_SEED as string | undefined);
 const numRuns = readPositiveInt(
   'FC_NUM_RUNS',
   import.meta.env.FC_NUM_RUNS as string | undefined,
@@ -38,7 +20,7 @@ const timeLimit = readPositiveInt(
 );
 fc.configureGlobal({
   ...fc.readConfigureGlobal(),
-  ...(seed === 'random' ? {} : { seed: Number(seed ?? 42) }),
+  ...(seed === 'random' ? {} : { seed: seed ?? 42 }),
   ...(numRuns === undefined ? {} : { numRuns }),
 });
 // configureGlobal の interruptAfterTimeLimit・markInterruptAsFailure は fast-check 4.10 で非推奨になったため、プラグインで指定する。
