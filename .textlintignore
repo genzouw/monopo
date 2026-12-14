@@ -10,7 +10,6 @@ LICENSE.md
 
 # docs/ai-guidelines.md から bun run sync:ai-guidelines で自動生成されるファイル
 CLAUDE.md
-AGENTS.md
 .github/copilot-instructions.md
 
 # ルート直下の機能提案書 (AI 生成の提案書)

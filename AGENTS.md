@@ -1,6 +1,6 @@
 # AGENTS.md — AI コーディングエージェント向けポリシー
 
-本ドキュメントは、自律型コーディングエージェント (Jules / Devin / Codex / Claude Code / GitHub Copilot / Cursor / Cline / Windsurf / Aider / Sweep / PR-Agent 等) が、公開 OSS リポジトリ [`genzouw/monopo`](https://github.com/genzouw/monopo) で作業し Pull Request を作成するときに **必ず守るべき規範** を定義します。
+本ドキュメントは、自律型コーディングエージェント (Jules / Devin / Codex / Claude Code / GitHub Copilot / Cursor / Cline / Windsurf / Aider / Sweep / PR-Agent 等) に向けた規範です。これらのエージェントが公開 OSS リポジトリ [`genzouw/monopo`](https://github.com/genzouw/monopo) で作業し、Pull Request を作成するときに **必ず守るべき規範** を定義します。
 キーワードの解釈は [RFC 2119](https://www.ietf.org/rfc/rfc2119.txt) ([日本語訳](https://www.nic.ad.jp/ja/tech/ipa/RFC2119JA.html)) に従います (MUST / MUST NOT / SHOULD / SHOULD NOT / MAY)。
 
 このファイルは [agents.md 規格](https://agents.md/) に従って配置しています。Jules や Codex などの主要エージェントは、このファイルをリポジトリルートから自動的に読み込みます。
@@ -29,8 +29,8 @@
     - `MISTRAL_API_KEY`, `COHERE_API_KEY`, `GROQ_API_KEY`
     - `DEEPSEEK_API_KEY`, `PERPLEXITY_API_KEY`, `XAI_API_KEY`, `TOGETHER_API_KEY`
     - `HUGGINGFACE_API_TOKEN` (推論 API として使う場合)
-  - **「無料枠内に収まる前提」での利用も MUST NOT です**。レート制限到達時に課金が始まる構造そのものを禁止しています。
-  - **OpenAI 互換エンドポイント経由 (`OPENAI_API_BASE_URL` を Gemini や DeepSeek 等に向けるパターン) も同じく MUST NOT** です。鍵の名称ではなく「課金可能な API へ繋がる鍵を登録する行為」を禁止しています。
+  - **「無料枠内に収まる前提」での利用も MUST NOT**。レート制限到達時に課金が始まる構造そのものを禁止する。
+  - **OpenAI 互換エンドポイント経由 (`OPENAI_API_BASE_URL` を Gemini や DeepSeek 等に向けるパターン) も同じく MUST NOT**。鍵の名称ではなく「課金可能な API へ繋がる鍵を登録する行為」を禁止する。
 - **MUST NOT**: 従量課金の外部 API キーを要する検索・スクレイピング系サービスの CI 組み込み (`TAVILY_API_KEY`, `EXA_API_KEY`, `SERPAPI_KEY`, `BRAVE_API_KEY` 等)。
 - **MUST NOT**: 有料プラン / 有料ライセンス / 有料トライアル / クレジットカード登録を必要とするサービスの CI 組み込み。
 - **MUST NOT**: 公開 OSS リポジトリでも Pro プラン以上を要求する SaaS の追加。
@@ -38,13 +38,13 @@
 - **MUST NOT**: 既存テスト / lint / セキュリティスキャンをスキップ / 無効化 / コメントアウトして提出すること。
 - **MUST NOT**: 既に本リポジトリに導入済みのツールと機能が重複する追加 (`.github/workflows/` 配下を必ず事前確認すること)。
 - **MUST NOT**: サードパーティ GitHub Action をタグ参照 (`@v1` 等) のみで導入すること。**フルコミット SHA で pin** してください。
-- **MUST NOT**: 上記の MUST NOT に抵触する既存ワークフロー（スケジュール実行を停止して `workflow_dispatch` のみ残しているものを含む）の再開・移行・再導入。新規の構成追加だけでなく、既存の非準拠ワークフローを復活・移行させる変更も同様に禁止します。撤去（削除）または完全無料の代替への置き換えのみ許可されます。
+- **MUST NOT**: 上記の MUST NOT に抵触する既存ワークフロー（スケジュール実行を停止して `workflow_dispatch` のみ残しているものを含む）の再開・移行・再導入。新規の構成追加だけでなく、既存の非準拠ワークフローを復活・移行させる変更も同様に禁止する。許可するのは、撤去（削除）または完全無料の代替への置き換えのみ。
 - **MUST NOT**: ローカル LLM (Ollama / llama.cpp / LocalAI / vLLM 等) を CI の runner 上で起動し、その推論結果を使う自動化の追加。PR レビュー、Issue トリアージ、アクセシビリティ検査、ドキュメント生成、ハルシネーション検知など、用途を問いません。
   - API キーも課金も不要ですが、それは採用の理由になりません。runner の CPU で動かせる小型モデル (`qwen2.5-coder:0.5b` 等) は出力の質が低く、有害な修正提案を PR に投稿した実例があります ([genzouw/monopo#664](https://github.com/genzouw/monopo/issues/664))。
-  - 「完全無料・シークレットレスな AI 自動化」を掲げた [genzouw/toique#961](https://github.com/genzouw/toique/pull/961) は、同種の PR としてクローズ済みです。類似の PR を作成しないでください。
-  - モデルや実行方法を差し替えても (別のモデル、別のランタイム、コンテナ実行、self-hosted runner) 同じく MUST NOT です。
-  - 禁止しているのは CI/CD および自動化ワークフローへの組み込みです。開発者個人の端末で Ollama 等を動かすことは **MAY** です。
-- **MUST NOT**: AI ニュース・技術トレンド情報そのものを Issue 化すること、およびニュース・記事を定期収集して Issue・PR として投稿する仕組み（スクリプト・ワークフロー・スケジュールタスク）の追加。#889 で削除済みの AI ニュース収集ワークフローを、定期実行エージェントが再導入する PR が繰り返し作られたためです。
+  - 「完全無料・シークレットレスな AI 自動化」を掲げた [genzouw/toique#961](https://github.com/genzouw/toique/pull/961) は、同種の PR としてクローズ済み。類似の PR を作成しないこと。
+  - モデルや実行方法を差し替えても (別のモデル、別のランタイム、コンテナ実行、self-hosted runner) 同じく MUST NOT。
+  - 禁止しているのは CI/CD および自動化ワークフローへの組み込み。開発者個人の端末で Ollama 等を動かすことは **MAY**。
+- **MUST NOT**: AI ニュース・技術トレンド情報そのものを Issue 化すること、およびニュース・記事を定期収集して Issue・PR として投稿する仕組み（スクリプト・ワークフロー・スケジュールタスク）の追加。#889 で削除済みの AI ニュース収集ワークフローを、定期実行エージェントが再導入する PR が繰り返し作られたため。
   - 許可: ニュースを調査の参考にして、使えそうな TIPS を抽出し、採用した具体的な改善（設定・ツールの見直し）だけを PR にすること。PR 本文に記事の一覧や要約を載せないでください。
 
 ### 1.2 SHOULD — 強く推奨される慣行
@@ -102,8 +102,8 @@
 
 誤検知や、課金を伴わない正当な参照を除外する手段は次の 2 つです。
 
-- 対象行に `free-policy: allow <理由>` を含むコメントを書きます。ただし、プロバイダ名付きの鍵名や課金可能な API のホスト名を含む行、動的な添字と `secrets` コンテキスト全体の参照は、マーカーを付けても除外されません (条件は [ci-workflows README の「段階導入と例外」](https://github.com/genzouw/ci-workflows#段階導入と例外) を参照してください)
-- スタブ (`.github/workflows/free-policy.yml`) の `allowed_secrets` に Secret 名を追加します。ただし、鍵名パターン (`*_API_KEY` / `*_API_TOKEN` / `*_SECRET_KEY`・プロバイダ名付き) に合致する名前は指定できません (プロバイダ名付きでなく、名前に `GITHUB` を単語として含むものは指定できます)。指定できない名前を書くと、`enforce` の値にかかわらず job が失敗します。その場合は、プロバイダ名付きでない行は行内マーカーを使ってください (プロバイダ名付きの鍵名はマーカーでも除外されません)
+- 対象行に `free-policy: allow <理由>` を含むコメントを書く。ただし、プロバイダ名付きの鍵名や課金可能な API のホスト名を含む行、動的な添字と `secrets` コンテキスト全体の参照は、マーカーを付けても除外されない (条件は [ci-workflows README の「段階導入と例外」](https://github.com/genzouw/ci-workflows#段階導入と例外) を参照)
+- スタブ (`.github/workflows/free-policy.yml`) の `allowed_secrets` に Secret 名を追加する。ただし、鍵名パターン (`*_API_KEY` / `*_API_TOKEN` / `*_SECRET_KEY`・プロバイダ名付き) に合致する名前は指定できない (プロバイダ名付きでなく、名前に `GITHUB` を単語として含むものは指定できる)。指定できない名前を書くと、`enforce` の値にかかわらず job が失敗する。その場合は、プロバイダ名付きでない行は行内マーカーを使う (プロバイダ名付きの鍵名はマーカーでも除外されない)
 
 どちらも次のルールに従ってください。
 
