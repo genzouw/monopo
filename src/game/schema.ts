@@ -258,7 +258,7 @@ export const GameStateSchema = v.object({
   // 不正値はこのフィールドだけ破棄し、ゲーム全体の復元は続ける
   behavioralBias: v.fallback(v.optional(BehavioralBiasStateSchema), undefined),
   // P3 拡張: 暗号資産の値動きのシード（ゲームごとに作る）。
-  // 無い・不正な値の保存データは、次の END_TURN でシードを作り直す
+  // 無い・不正な値の保存データは、次に手番を締めくくるときにシードを作り直す
   cryptoSeed: v.fallback(
     v.optional(
       v.pipe(
