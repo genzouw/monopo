@@ -12,12 +12,17 @@ import { createInitialGameState, gameReducer } from '../../../game/reducer';
 import * as random from '../../../game/random';
 import { saveGame } from '../../../game/storage';
 import { MAX_PLAYERS, MIN_PLAYERS, TOKENS } from '../../../game/types';
+import { readPositiveInt } from '../../../test-env';
 
 /** さいころ（0.8 秒）と駒の移動（最大 12 マス × 0.3 秒 + 0.2 秒）が終わる時間 */
 const SETTLE_MS = 6000;
 
 // 1 回が重いため、軽いプロパティテスト用の FC_NUM_RUNS とは別に指定する
-const PROGRESS_RUNS = Number(import.meta.env.FC_PROGRESS_RUNS ?? 20);
+const PROGRESS_RUNS =
+  readPositiveInt(
+    'FC_PROGRESS_RUNS',
+    import.meta.env.FC_PROGRESS_RUNS as string | undefined,
+  ) ?? 20;
 
 function mockGameRandom(seed: number): void {
   const next = random.mulberry32(seed);
