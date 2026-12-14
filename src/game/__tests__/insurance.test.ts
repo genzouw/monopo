@@ -368,3 +368,199 @@ describe('reducer 保険統合', () => {
     });
   });
 });
+
+// ── 持ち主の移転 ──
+
+describe('持ち主が変わった物件の保険とポイズンピル', () => {
+  /**
+   * 3 人のゲームを始め、物件に持ち主・保険・ポイズンピルを付ける。
+   *
+   * @param owners - 物件 ID から持ち主の ID への対応。ここに挙げた物件はすべて保険に加入し、ポイズンピルを発動した状態にする
+   * @param features - ゲームの拡張機能
+   * @returns 準備したゲームの状態
+   */
+  function setup(
+    owners: Record<string, string | null>,
+    features: { insurance: boolean } = { insurance: true },
+  ): GameState {
+    const state = gameReducer(createInitialGameState(), {
+      type: 'START_GAME',
+      playerNames: ['たろう', 'はなこ', 'じろう'],
+      playerTokens: ['🚗', '🎩', '👞'],
+      features,
+    });
+    const propertyStates = { ...state.propertyStates };
+    for (const [propId, ownerId] of Object.entries(owners)) {
+      propertyStates[propId] = {
+        ownerId,
+        houses: 0,
+        isMortgaged: false,
+        poisonPillActive: true,
+      };
+    }
+    return {
+      ...state,
+      propertyStates,
+      ...(features.insurance && {
+        insuranceState: Object.fromEntries(
+          Object.keys(owners).map((propId) => [propId, true]),
+        ),
+      }),
+      players: state.players.map((p) => ({
+        ...p,
+        properties: Object.entries(owners)
+          .filter(([, ownerId]) => ownerId === p.id)
+          .map(([propId]) => propId),
+      })),
+    };
+  }
+
+  /**
+   * 物件の保険とポイズンピルが外れていることを確かめる。
+   *
+   * @param state - 確かめるゲームの状態
+   * @param propId - 物件 ID
+   */
+  function expectReleased(state: GameState, propId: string): void {
+    expect(state.insuranceState?.[propId]).toBeUndefined();
+    expect(state.propertyStates[propId]?.poisonPillActive).toBeUndefined();
+  }
+
+  /**
+   * 物件の保険とポイズンピルが残っていることを確かめる。
+   *
+   * @param state - 確かめるゲームの状態
+   * @param propId - 物件 ID
+   */
+  function expectKept(state: GameState, propId: string): void {
+    expect(state.insuranceState?.[propId]).toBe(true);
+    expect(state.propertyStates[propId]?.poisonPillActive).toBe(true);
+  }
+
+  it('取引で渡した物件と受け取った物件の両方で外れ、取引しなかった物件には残る', () => {
+    let state = setup({
+      mediterranean: 'player-0',
+      baltic: 'player-0',
+      oriental: 'player-1',
+    });
+    state = gameReducer(state, {
+      type: 'PROPOSE_TRADE',
+      offer: {
+        fromPlayerId: 'player-0',
+        toPlayerId: 'player-1',
+        offerProperties: ['mediterranean'],
+        offerMoney: 0,
+        offerJailCards: 0,
+        requestProperties: ['oriental'],
+        requestMoney: 0,
+        requestJailCards: 0,
+      },
+    });
+    const next = gameReducer(state, { type: 'ACCEPT_TRADE' });
+    expect(next.propertyStates['mediterranean']?.ownerId).toBe('player-1');
+    expect(next.propertyStates['oriental']?.ownerId).toBe('player-0');
+    expectReleased(next, 'mediterranean');
+    expectReleased(next, 'oriental');
+    expectKept(next, 'baltic');
+  });
+
+  it('売りだしの落札で外れる', () => {
+    let state = setup({ mediterranean: 'player-0', baltic: 'player-0' });
+    state = gameReducer(state, {
+      type: 'SELL_PROPERTY',
+      propertyId: 'mediterranean',
+    });
+    // player-1 が入札し、player-2 がパスすると player-1 が落札する
+    state = gameReducer(state, { type: 'PLACE_BID', amount: 60 });
+    const next = gameReducer(state, { type: 'PASS_AUCTION' });
+    expect(next.propertyStates['mediterranean']?.ownerId).toBe('player-1');
+    expectReleased(next, 'mediterranean');
+    expectKept(next, 'baltic');
+  });
+
+  it('売りだしで誰も入札せず銀行の物件に戻ると外れる', () => {
+    let state = setup({ mediterranean: 'player-0', baltic: 'player-0' });
+    state = gameReducer(state, {
+      type: 'SELL_PROPERTY',
+      propertyId: 'mediterranean',
+    });
+    state = gameReducer(state, { type: 'PASS_AUCTION' });
+    const next = gameReducer(state, { type: 'PASS_AUCTION' });
+    expect(next.propertyStates['mediterranean']?.ownerId).toBeNull();
+    expectReleased(next, 'mediterranean');
+    expectKept(next, 'baltic');
+  });
+
+  it('強制買収で保険も外れる', () => {
+    let state = setup({ mediterranean: 'player-1', baltic: 'player-1' });
+    state = {
+      ...state,
+      players: state.players.map((p) =>
+        p.id === 'player-0' ? { ...p, position: 1, money: 2000 } : p,
+      ),
+      turnPhase: 'forceBuy',
+    };
+    const next = gameReducer(state, { type: 'FORCE_BUY' });
+    expect(next.propertyStates['mediterranean']?.ownerId).toBe('player-0');
+    expectReleased(next, 'mediterranean');
+    expectKept(next, 'baltic');
+  });
+
+  it('破産で債権者に渡った物件から外れる', () => {
+    const state = setup({ mediterranean: 'player-0', oriental: 'player-1' });
+    const next = gameReducer(state, {
+      type: 'DECLARE_BANKRUPTCY',
+      creditorId: 'player-1',
+    });
+    expect(next.propertyStates['mediterranean']?.ownerId).toBe('player-1');
+    expectReleased(next, 'mediterranean');
+    expectKept(next, 'oriental');
+  });
+
+  it('破産で銀行に戻った物件から外れる', () => {
+    const state = setup({ mediterranean: 'player-0', oriental: 'player-1' });
+    const next = gameReducer(state, {
+      type: 'DECLARE_BANKRUPTCY',
+      creditorId: null,
+    });
+    expect(next.propertyStates['mediterranean']?.ownerId).toBeNull();
+    expectReleased(next, 'mediterranean');
+    expectKept(next, 'oriental');
+  });
+
+  it('修正前の保存データで銀行の物件に残っていた保険とポイズンピルは、買ったときに外れる', () => {
+    let state = setup({ mediterranean: null });
+    state = {
+      ...state,
+      players: state.players.map((p) =>
+        p.id === 'player-0' ? { ...p, position: 1 } : p,
+      ),
+    };
+    const next = gameReducer(state, { type: 'BUY_PROPERTY' });
+    expect(next.propertyStates['mediterranean']?.ownerId).toBe('player-0');
+    expectReleased(next, 'mediterranean');
+  });
+
+  it('保険機能が OFF のとき、持ち主が変わっても insuranceState は undefined のまま', () => {
+    let state = setup({ mediterranean: 'player-0' }, { insurance: false });
+    state = gameReducer(state, {
+      type: 'PROPOSE_TRADE',
+      offer: {
+        fromPlayerId: 'player-0',
+        toPlayerId: 'player-1',
+        offerProperties: ['mediterranean'],
+        offerMoney: 0,
+        offerJailCards: 0,
+        requestProperties: [],
+        requestMoney: 0,
+        requestJailCards: 0,
+      },
+    });
+    const next = gameReducer(state, { type: 'ACCEPT_TRADE' });
+    expect(next.propertyStates['mediterranean']?.ownerId).toBe('player-1');
+    expect(
+      next.propertyStates['mediterranean']?.poisonPillActive,
+    ).toBeUndefined();
+    expect(next.insuranceState).toBeUndefined();
+  });
+});
