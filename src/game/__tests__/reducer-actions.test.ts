@@ -4,6 +4,7 @@ import { createInitialGameState, gameReducer } from '../reducer';
 import type { GameState, Card } from '../types';
 import { itemAt, valueOf } from '../../test-utils';
 import { getSpaceAt } from '../rules';
+import { CHANCE_CARDS, COMMUNITY_CHEST_CARDS } from '../cards';
 
 // ── ヘルパー ──
 
@@ -556,6 +557,58 @@ describe('DRAW_CARD + DISMISS_CARD (applyCardEffect)', () => {
     const next = gameReducer(state, { type: 'DISMISS_CARD' });
     expect(next.players[0]?.money).toBe(1400); // 1500 - 50*2
     expect(next.players[1]?.money).toBe(1550); // 1500 + 50
+  });
+
+  /**
+   * 指定したプレイヤーを破産済み（所持金 0）にする。
+   *
+   * @param state - 対象の状態
+   * @param bankruptIndexes - 破産させるプレイヤーの添字
+   * @returns 破産者を反映した状態
+   */
+  function withBankruptPlayers(
+    state: GameState,
+    bankruptIndexes: readonly number[],
+  ): GameState {
+    return {
+      ...state,
+      players: state.players.map((p, i) =>
+        bankruptIndexes.includes(i) ? { ...p, isBankrupt: true, money: 0 } : p,
+      ),
+    };
+  }
+
+  /**
+   * 現在のプレイヤーに指定 ID のカードを引かせて適用した後の状態を返す。
+   *
+   * @param state - 対象の状態
+   * @param cardId - `CHANCE_CARDS` または `COMMUNITY_CHEST_CARDS` のカード ID
+   * @returns `DISMISS_CARD` 適用後の状態
+   */
+  function applyCard(state: GameState, cardId: string): GameState {
+    const card = [...CHANCE_CARDS, ...COMMUNITY_CHEST_CARDS].find(
+      (c) => c.id === cardId,
+    );
+    if (!card) throw new Error(`カードが見つからない: ${cardId}`);
+    // DRAW_CARD は止まっているマスの種類で山札を選ぶ（7: チャンス、2: おたすけ）
+    let next = withCurrentPlayer(state, {
+      position: card.type === 'chance' ? 7 : 2,
+    });
+    next = withTopCard(next, card);
+    next = gameReducer(next, { type: 'DRAW_CARD' });
+    return gameReducer(next, { type: 'DISMISS_CARD' });
+  }
+
+  it('cc9（みんなから$10ずつ）は破産者から受け取らず、破産者の所持金は 0 のまま', () => {
+    const state = withBankruptPlayers(startedGame(4), [2, 3]);
+    const next = applyCard(state, 'cc9');
+    expect(next.players.map((p) => p.money)).toEqual([1510, 1490, 0, 0]);
+  });
+
+  it('ch15（みんなに$50ずつ）は破産者に配らず、配る総額は破産していない他のプレイヤーの人数分になる', () => {
+    const state = withBankruptPlayers(startedGame(4), [2, 3]);
+    const next = applyCard(state, 'ch15');
+    expect(next.players.map((p) => p.money)).toEqual([1450, 1550, 0, 0]);
   });
 
   it('jail カードで刑務所に送られる', () => {
