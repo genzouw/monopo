@@ -673,6 +673,7 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
           onSellHouse={handleSellHouse}
           onClose={() => dispatch({ type: 'CLOSE_SELL_DIALOG' })}
           forced={state.turnPhase === 'forceSell'}
+          message={state.message}
         />
       )}
 

@@ -43,6 +43,8 @@ type SellDialogProps = {
   onSellHouse: (propertyId: string) => void;
   onClose: () => void;
   forced?: boolean;
+  /** 強制売却のときだけ本文の先頭に出す。ダイアログがメッセージ欄を覆うため。 */
+  message?: string;
 };
 
 export default function SellDialog({
@@ -53,6 +55,7 @@ export default function SellDialog({
   onSellHouse,
   onClose,
   forced = false,
+  message,
 }: SellDialogProps) {
   // ⚡ Bolt: useMemo to prevent mapping, filtering, and sorting the properties array on every render.
   // This reduces rendering overhead especially when the dialog is open and parent state changes.
@@ -97,6 +100,7 @@ export default function SellDialog({
         )
       }
     >
+      {forced && message && <p className={styles.forcedMessage}>{message}</p>}
       <div className={styles.buildList}>
         {ownedProperties.length === 0 && (
           <div

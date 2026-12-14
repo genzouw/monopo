@@ -51,3 +51,27 @@ describe('GameBoard のメッセージ欄', () => {
     expect(box.scrollTop).toBe(0);
   });
 });
+
+describe('GameBoard の売却ダイアログ', () => {
+  it('強制売却では、覆われるメッセージ欄の通知をダイアログ内にも表示する', () => {
+    const state: GameState = {
+      ...makeMessageState('配当が支払われました。'),
+      turnPhase: 'forceSell',
+    };
+    render(<GameBoard state={state} dispatch={() => {}} />);
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      '配当が支払われました。',
+    );
+  });
+
+  it('任意の売却では、通知をダイアログに表示しない', () => {
+    const state: GameState = {
+      ...makeMessageState('配当が支払われました。'),
+      turnPhase: 'sell',
+    };
+    render(<GameBoard state={state} dispatch={() => {}} />);
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(
+      '配当が支払われました。',
+    );
+  });
+});
