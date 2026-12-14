@@ -104,10 +104,6 @@ function expectInvariants(state: GameState): void {
     // 破産したプレイヤーはゲームから外れ、物件を持たず、以降の受け取り・支払いで所持金が動かない。
     if (player.isBankrupt) {
       expect(player.properties).toEqual([]);
-    }
-    // finished 後の操作は reducer が拒否せず、手番に残った破産者へカードの効果を
-    // 適用しうるため、所持金の検査はプレイ中に限る
-    if (state.phase === 'playing' && player.isBankrupt) {
       expect(player.money).toBe(0);
     }
   }
