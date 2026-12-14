@@ -7,14 +7,20 @@ describe('readPositiveInt', () => {
     expect(readPositiveInt('FC_NUM_RUNS', undefined)).toBeUndefined();
   });
 
-  it.each(['', '0', '-1', '1.5', '10,000', 'abc'])(
-    '%j はエラーにする',
-    (value) => {
-      expect(() => readPositiveInt('FC_NUM_RUNS', value)).toThrow(
-        'FC_NUM_RUNS は正の整数で指定する',
-      );
-    },
-  );
+  it.each([
+    '',
+    '0',
+    '-1',
+    '1.5',
+    '10,000',
+    'abc',
+    '9007199254740992',
+    '9'.repeat(309),
+  ])('%j はエラーにする', (value) => {
+    expect(() => readPositiveInt('FC_NUM_RUNS', value)).toThrow(
+      'FC_NUM_RUNS は正の整数で指定する',
+    );
+  });
 });
 
 describe('readSeed', () => {
@@ -25,12 +31,17 @@ describe('readSeed', () => {
     expect(readSeed('FC_SEED', undefined)).toBeUndefined();
   });
 
-  it.each(['', 'abc', '1.5', '1,874', 'Random'])(
-    '%j はエラーにする',
-    (value) => {
-      expect(() => readSeed('FC_SEED', value)).toThrow(
-        'FC_SEED は整数か random で指定する',
-      );
-    },
-  );
+  it.each([
+    '',
+    'abc',
+    '1.5',
+    '1,874',
+    'Random',
+    '-9007199254740992',
+    '9'.repeat(309),
+  ])('%j はエラーにする', (value) => {
+    expect(() => readSeed('FC_SEED', value)).toThrow(
+      'FC_SEED は整数か random で指定する',
+    );
+  });
 });

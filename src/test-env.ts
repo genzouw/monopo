@@ -16,7 +16,8 @@ export function readPositiveInt(
   value: string | undefined,
 ): number | undefined {
   if (value === undefined) return undefined;
-  if (!/^[1-9][0-9]*$/.test(value)) {
+  // 桁が多すぎる値は Number() で Infinity や丸めた値になるため、安全な整数かも確かめる
+  if (!/^[1-9][0-9]*$/.test(value) || !Number.isSafeInteger(Number(value))) {
     throw new Error(`${name} は正の整数で指定する: ${value}`);
   }
   return Number(value);
@@ -36,7 +37,7 @@ export function readSeed(
 ): number | 'random' | undefined {
   if (value === undefined || value === 'random') return value;
   // fast-check がログに出すシードは負の値にもなる
-  if (!/^-?[0-9]+$/.test(value)) {
+  if (!/^-?[0-9]+$/.test(value) || !Number.isSafeInteger(Number(value))) {
     throw new Error(`${name} は整数か random で指定する: ${value}`);
   }
   return Number(value);
