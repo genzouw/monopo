@@ -143,7 +143,7 @@ GitHub Marketplace の [Code Review AI](https://github.com/marketplace/code-revi
    - 無料プラン (Free tier) の上限は **1 リポジトリ / 月 10 レビュー**。本リポジトリの PR 流量では月の早い段階で上限に達し、それ以降はレビューコメントが投稿されない（エラー通知はない）。
    - 上限到達時に CI が失敗することはないため、レビューが来ないこと自体は異常ではない点に注意してください。
 2. **セキュリティ上の留意点**
-   - 要求権限は `metadata: read` / `issues: write` / `pull requests: write` 。コード本体（`contents`）への権限は要求しない。
+   - 要求権限は `metadata: read` / `issues: write` / `pull requests: write` の 3 つ。コード本体（`contents`）への権限は要求しない。
    - パブリッシャーは GitHub 未検証（Verified Owner ではない）で、組織の 2FA 必須化も行われていない。パブリッシャー側のアカウント侵害時、PR・Issue へ書き込まれるリスクを許容できる範囲でのみ導入してください。
    - PR の差分は外部サービス（`code-review-ai.web.app`）へ送信される。本リポジトリは公開のため差分自体は公開情報だが、非公開リポジトリへ横展開しない方針とする。
    - 問題が発生した場合は `Settings > Integrations > Applications` から即時アンインストールしてください。
