@@ -35,10 +35,10 @@ SAST/SCA/Secretsスキャンを自動実行する `.github/workflows/codeant-ci-
 
 Issue から自動でコード変更・PRを生成する Sweep AI GitHub App 向けの設定ファイル `sweep.yaml`（プロジェクト規約を `rules` として列挙）を配置していましたが、削除しました（Refs #576）。Sweep が GitHub App から JetBrains IDE 向けプラグインへ事業転換しており、GitHub App としてのサービスは実質的に提供終了しているためです。
 
-- 公式サイト [sweep.dev](https://sweep.dev) および GitHub リポジトリ [`sweepai/sweep`](https://github.com/sweepai/sweep) の説明は「AI coding assistant for JetBrains」に変更されており、GitHub App への言及がありません。
-- ドキュメントサイト `https://docs.sweep.dev/` は HTTP 402 (Payment Required) を返し、閲覧できません。
+- 公式サイト [sweep.dev](https://sweep.dev) および GitHub リポジトリ [`sweepai/sweep`](https://github.com/sweepai/sweep) の説明は「AI coding assistant for JetBrains」に変更されており、GitHub App への言及がない。
+- ドキュメントサイト `https://docs.sweep.dev/` は HTTP 402 (Payment Required) を返し、閲覧できない。
 - `sweepai/sweep` リポジトリへの最終 push は 2025-09-18 で、1年近く更新が止まっている。
-- [GitHub Marketplace のリスト](https://github.com/marketplace/sweep-ai) 自体は残っていますが、本リポジトリで Sweep が PR を作成した記録、および `sweep.yaml` に記載していた `rules` が実際に評価された記録は見つからなかった（確認日: 2026-09-12）。検索範囲は、過去の全PR作成者一覧（`genzouw` と `dependabot` のみ）と、リポジトリ内のワークフロー・スクリプトからの `sweep.yaml` 参照有無。GitHub App 内部での実行ログは対象外。`sweep.yaml` は GitHub App が直接読み込む設定ファイルで、リポジトリ内のワークフローやスクリプトからは参照されていません。
+- [GitHub Marketplace のリスト](https://github.com/marketplace/sweep-ai) 自体は残っているが、本リポジトリで Sweep が PR を作成した記録、および `sweep.yaml` に記載していた `rules` が実際に評価された記録は見つからなかった（確認日: 2026-09-12）。検索範囲は、過去の全PR作成者一覧（`genzouw` と `dependabot` のみ）と、リポジトリ内のワークフロー・スクリプトからの `sweep.yaml` 参照有無。GitHub App 内部での実行ログは対象外。`sweep.yaml` は GitHub App が直接読み込む設定ファイルで、リポジトリ内のワークフローやスクリプトからは参照されていない。
 
 本ツールは再導入しないでください。「Issue から PR を自動生成する」同種の自動化が必要になった場合は、以下をすべて満たすツールを改めて選定してください。
 
@@ -115,8 +115,8 @@ Issueの内容をもとに実装に必要なファイルのリストと大まか
    - `Settings > Secrets and variables > Actions` で設定されているか確認してください。
 
 2. **Issueタイトル・本文の外部送信に関する判断基準**
-   - `issues.opened` はリポジトリの可視性に関わらず発火するため、Issue タイトル・本文に機密情報が含まれる可能性がある**非公開リポジトリでは Tavily Search API への送信自体をスキップ**します（`context.payload.repository.private` を判定）。
-   - 公開リポジトリでは、Issue タイトル・本文はもとより公開情報のため送信対象としますが、Tavily は取得したクエリ内容を第三者の検索インデックスプロバイダと共有する場合がある点に留意してください（[Tavily Privacy Policy](https://tavily.com/privacy)）。
+   - `issues.opened` はリポジトリの可視性に関わらず発火するため、Issue タイトル・本文に機密情報が含まれる可能性がある**非公開リポジトリでは Tavily Search API への送信自体をスキップ**する（`context.payload.repository.private` を判定）。
+   - 公開リポジトリでは、Issue タイトル・本文はもとより公開情報のため送信対象とするが、Tavily は取得したクエリ内容を第三者の検索インデックスプロバイダと共有する場合がある点に留意してください（[Tavily Privacy Policy](https://tavily.com/privacy)）。
    - オプトアウトしたい場合は、当該ワークフローの `isPrivateRepo` 判定を `true` 固定に変更するか、ワークフロー自体を無効化してください。
 
 3. **コスト制御**
@@ -144,7 +144,7 @@ GitHub Marketplace の [Code Review AI](https://github.com/marketplace/code-revi
    - 上限到達時に CI が失敗することはないため、レビューが来ないこと自体は異常ではない点に注意してください。
 2. **セキュリティ上の留意点**
    - 要求権限は `metadata: read` / `issues: write` / `pull requests: write` 。コード本体（`contents`）への権限は要求しない。
-   - パブリッシャーは GitHub 未検証（Verified Owner ではない）で、組織の 2FA 必須化も行われていません。パブリッシャー側のアカウント侵害時、PR・Issue へ書き込まれるリスクを許容できる範囲でのみ導入してください。
+   - パブリッシャーは GitHub 未検証（Verified Owner ではない）で、組織の 2FA 必須化も行われていない。パブリッシャー側のアカウント侵害時、PR・Issue へ書き込まれるリスクを許容できる範囲でのみ導入してください。
    - PR の差分は外部サービス（`code-review-ai.web.app`）へ送信される。本リポジトリは公開のため差分自体は公開情報だが、非公開リポジトリへ横展開しない方針とする。
    - 問題が発生した場合は `Settings > Integrations > Applications` から即時アンインストールしてください。
 
@@ -178,7 +178,7 @@ PRを自動承認する `.github/workflows/ai-codeball-approver.yml`（Codeball,
 
 各AI関連ワークフローでは、CIの持続可能性と安定性向上のため以下の最適化を実施しています。
 
-- **Tavily Search APIの検索深度**: 全てのワークフローで `search_depth` を `basic` に設定している。`advanced` はクレジット消費が激しくなりますが、技術検索では `basic` で十分な鮮度の情報が得られるためコスト削減を優先している。
+- **Tavily Search APIの検索深度**: 全てのワークフローで `search_depth` を `basic` に設定している。`advanced` はクレジット消費が激しくなるが、技術検索では `basic` で十分な鮮度の情報が得られるためコスト削減を優先している。
 - **タイムアウトの設定**: 外部APIへのFetchリクエストに対し、Tavily Search APIには30秒、GitHub Models APIには120秒の `AbortSignal.timeout` を設定し、無応答によるGitHub Actionsランナーの滞留（ハング）を防止している。
 
 ## 新規: AI PR Search Context の設定

@@ -53,13 +53,13 @@ bun run dev
 - `bun run test`: Vitest を使用してテストを実行する
 - `bun run test:coverage`: テストのカバレッジを計測する
 - `bun run test:e2e`: Playwright を使用して本番ビルドの E2E スモークテストを実行する（事前に `bun run build` でのビルドと `bunx playwright install chromium webkit` によるブラウザのインストールが必要）。ビルド前に実行すると `vite preview` が空の `dist/` を配信し失敗する
-- `bun run test:e2e:visual`: セットアップ画面と盤面の初期表示を、基準画像（`e2e/visual.spec.ts-snapshots/`）と比較する。基準画像は CI の Linux ランナーで作るため、CI の Linux ランナー以外ではスキップする。見た目を意図して変えたときは、Actions の `Update Screenshots` をそのブランチを選んで実行し、Artifact `screenshots` の画像をコミットする。`@playwright/test` や、`visual` ジョブと `Update Screenshots` のランナーの版（`runs-on`。Renovate が更新します）を上げる PR で比較が失敗したときも、同じ手順で撮り直す
+- `bun run test:e2e:visual`: セットアップ画面と盤面の初期表示を、基準画像（`e2e/visual.spec.ts-snapshots/`）と比較する。基準画像は CI の Linux ランナーで作るため、CI の Linux ランナー以外ではスキップする。見た目を意図して変えたときは、Actions の `Update Screenshots` をそのブランチを選んで実行し、Artifact `screenshots` の画像をコミットする。`@playwright/test` や、`visual` ジョブと `Update Screenshots` のランナーの版（`runs-on`。Renovate が更新する）を上げる PR で比較が失敗したときも、同じ手順で撮り直す
 - `bun run lint`: ESLint を使用してコードを静的解析する
 - `bun run format`: Prettier を使用してコードのフォーマットを行う
 - `bun run typecheck`: TypeScript の型チェックを実行する（先に CSS Modules の型定義を生成するため、CSS に定義のないクラス名の参照は型エラーになる）
 - `bun run typegen:css`: CSS Modules の型定義だけを生成する。生成物はコミットしない。CSS の編集中にエディタの型を追従させるには `bunx --bun hcm 'src/**/*.module.css' --watch` を実行する
 - `bun run sync:ai-guidelines`: AI コーディングアシスタント向け設定ファイル（`.cursorrules` / `.github/copilot-instructions.md` など）を `docs/ai-guidelines.md` から再生成する
-- `bun run sync:ai-guidelines:check`: 上記の同期状態を検証します（CI で利用、差分があれば非 0 終了）
+- `bun run sync:ai-guidelines:check`: 上記の同期状態を検証する（CI で利用、差分があれば非 0 終了）
 
 ## AI コーディングアシスタント設定 (AI Coding Assistant Configuration)
 

@@ -53,7 +53,7 @@
 - **TruffleHog ワークフロー (`.github/workflows/trufflehog.yml`)**:
   - `gitleaks` を補完する形で、実際に外部プロバイダ API に対して有効性を検証できたシークレット（有効性検証済み）のみを検知する（`--only-verified`）。誤検知を減らしつつ、漏洩したキーが現在も利用可能かどうかの重大なリスクを即座にブロックする。
 - **Trivy ワークフロー (`.github/workflows/trivy.yml`)**:
-  - パッケージの脆弱性や IaC の設定ミスに加え、シークレットのスキャン (`secret` スキャナ) も実施し、多角的に検知する。設定ミスやシークレットが検知された場合は CI をブロック（`--exit-code 1`）しますが、パッケージの脆弱性検知時は開発の利便性を考慮しブロックしない（`--exit-code 0`）。
+  - パッケージの脆弱性や IaC の設定ミスに加え、シークレットのスキャン (`secret` スキャナ) も実施し、多角的に検知する。設定ミスやシークレットが検知された場合は CI をブロック（`--exit-code 1`）するが、パッケージの脆弱性検知時は開発の利便性を考慮しブロックしない（`--exit-code 0`）。
   - **対象範囲の拡張**: すべての重要度（`UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL`）のシークレットおよび設定ミスをスキャン対象とし、軽微な情報漏洩リスクも見逃さないように厳格に運用している。
 - **Bearer ワークフロー (`.github/workflows/bearer.yml`)**:
   - 静的解析を用いてコード内の PII (メールアドレス等の個人情報) やデータセキュリティリスクを継続的に検査し、検知結果を SARIF として Code scanning に報告する。
@@ -165,7 +165,7 @@ AI エージェントの開発・デバッグ環境に特有の漏洩リスク�
 Slack や Discord などのコミュニケーションツール、および Figma などのデザインツールの API トークンがコードベースにハードコードされるリスクを防ぐため、リポジトリ直下の `.gitleaks.toml` カスタムルールをさらに拡張しました。
 以上により、外部コラボレーションツール連携時のクレデンシャル露出リスクを、ローカルと CI で早期に検知・ブロックできます。
 
-- **Slack Token**: Bot/User/App の各トークン（`xoxb-` / `xoxp-` / `xapp-` 等）に加え、Token Rotation 有効時に発行される `xoxe.xoxp-` / `xoxe.xoxb-` 形式のトークンも検知対象です（Webhook URL は対象外）。
+- **Slack Token**: Bot/User/App の各トークン（`xoxb-` / `xoxp-` / `xapp-` 等）に加え、Token Rotation 有効時に発行される `xoxe.xoxp-` / `xoxe.xoxb-` 形式のトークンも検知対象（Webhook URL は対象外）。
 - **Discord**: Bot Token に加え、Webhook URL（`discord.com` / `discordapp.com` の `/api/webhooks/...`）も検知対象。
 - **Figma**: Personal Access Token（`figd_` プレフィックス）のみが検知対象で、Webhook URL は対象外。
 
