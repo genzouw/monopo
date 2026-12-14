@@ -314,6 +314,27 @@ describe('saveGame / loadGame', () => {
     expect(loaded?.economyStatus).toBeUndefined();
   });
 
+  // P3 拡張: 暗号資産の値動きのシード。不正な値は捨て、次の END_TURN で作り直す
+  it('cryptoSeed が範囲内の整数ならそのまま復元される', () => {
+    saveGame({ ...createPlayingState(), cryptoSeed: 0xffff_ffff });
+    expect(loadGame()?.cryptoSeed).toBe(0xffff_ffff);
+  });
+
+  it.each([
+    ['負の数', -1],
+    ['32 ビットを超える数', 0x1_0000_0000],
+    ['小数', 1.5],
+    ['文字列', '1'],
+  ])('cryptoSeed が%sなら undefined に矯正される', (_label, cryptoSeed) => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ ...createPlayingState(), cryptoSeed }),
+    );
+    const loaded = loadGame();
+    expect(loaded).not.toBeNull();
+    expect(loaded?.cryptoSeed).toBeUndefined();
+  });
+
   it('saveGameはlocalStorageの例外を握りつぶす', () => {
     const spy = vi
       .spyOn(Storage.prototype, 'setItem')

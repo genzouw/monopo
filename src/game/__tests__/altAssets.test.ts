@@ -1,8 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
   CRYPTO_INITIAL_PRICE,
   CRYPTO_MIN_RATIO,
   CRYPTO_MAX_RATIO,
+  CRYPTO_SEED_MAX,
   ESG_DIVIDEND_INTERVAL,
   VC_MATURITY_TURNS,
   buyCrypto,
@@ -16,6 +17,10 @@ import {
 import { createInitialGameState, gameReducer } from '../reducer';
 import type { GameState } from '../types';
 import { itemAt } from '../../test-utils';
+import * as randomModule from '../random';
+
+// 純粋関数のテストで使うゲームごとのシード
+const TEST_SEED = 12345;
 
 function startGame(features?: { altAssets?: boolean }): GameState {
   return gameReducer(createInitialGameState(), {
@@ -30,20 +35,62 @@ function startGame(features?: { altAssets?: boolean }): GameState {
 
 describe('calculateNextCryptoPrice', () => {
   it('シード固定時に同じ入力から同じ価格が得られる（再現性）', () => {
-    const price1 = calculateNextCryptoPrice(1000, 1000, 5, 'player-0');
-    const price2 = calculateNextCryptoPrice(1000, 1000, 5, 'player-0');
+    const price1 = calculateNextCryptoPrice(
+      1000,
+      1000,
+      5,
+      'player-0',
+      TEST_SEED,
+    );
+    const price2 = calculateNextCryptoPrice(
+      1000,
+      1000,
+      5,
+      'player-0',
+      TEST_SEED,
+    );
     expect(price1).toBe(price2);
   });
 
   it('ターン番号が異なれば価格が異なる', () => {
-    const price1 = calculateNextCryptoPrice(1000, 1000, 1, 'player-0');
-    const price2 = calculateNextCryptoPrice(1000, 1000, 2, 'player-0');
+    const price1 = calculateNextCryptoPrice(
+      1000,
+      1000,
+      1,
+      'player-0',
+      TEST_SEED,
+    );
+    const price2 = calculateNextCryptoPrice(
+      1000,
+      1000,
+      2,
+      'player-0',
+      TEST_SEED,
+    );
+    expect(price1).not.toBe(price2);
+  });
+
+  it('ゲームのシードが異なれば、同じターン・同じプレイヤーでも価格が異なる', () => {
+    const price1 = calculateNextCryptoPrice(1000, 1000, 5, 'player-0', 1);
+    const price2 = calculateNextCryptoPrice(1000, 1000, 5, 'player-0', 2);
     expect(price1).not.toBe(price2);
   });
 
   it('プレイヤー ID が異なれば価格が異なる', () => {
-    const price1 = calculateNextCryptoPrice(1000, 1000, 5, 'player-0');
-    const price2 = calculateNextCryptoPrice(1000, 1000, 5, 'player-1');
+    const price1 = calculateNextCryptoPrice(
+      1000,
+      1000,
+      5,
+      'player-0',
+      TEST_SEED,
+    );
+    const price2 = calculateNextCryptoPrice(
+      1000,
+      1000,
+      5,
+      'player-1',
+      TEST_SEED,
+    );
     expect(price1).not.toBe(price2);
   });
 
@@ -52,7 +99,13 @@ describe('calculateNextCryptoPrice', () => {
     const min = Math.round(initial * CRYPTO_MIN_RATIO);
     // 複数ターン試してすべてクランプ範囲内であることを確認
     for (let turn = 1; turn <= 100; turn++) {
-      const price = calculateNextCryptoPrice(min, initial, turn, 'player-0');
+      const price = calculateNextCryptoPrice(
+        min,
+        initial,
+        turn,
+        'player-0',
+        TEST_SEED,
+      );
       expect(price).toBeGreaterThanOrEqual(min);
     }
   });
@@ -61,7 +114,13 @@ describe('calculateNextCryptoPrice', () => {
     const initial = CRYPTO_INITIAL_PRICE;
     const max = Math.round(initial * CRYPTO_MAX_RATIO);
     for (let turn = 1; turn <= 100; turn++) {
-      const price = calculateNextCryptoPrice(max, initial, turn, 'player-0');
+      const price = calculateNextCryptoPrice(
+        max,
+        initial,
+        turn,
+        'player-0',
+        TEST_SEED,
+      );
       expect(price).toBeLessThanOrEqual(max);
     }
   });
@@ -240,7 +299,93 @@ describe('reducer: 暗号資産価格がターンごとに変動する', () => {
       CRYPTO_INITIAL_PRICE,
       1,
       'player-0',
+      state.cryptoSeed!,
     );
     expect(player0.cryptoHolding!.currentPrice).toBe(expectedPrice);
+  });
+});
+
+describe('reducer: 暗号資産の値動きのシードはゲームごとに作る', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * シードの生成（`getSecureRandomInt(0, CRYPTO_SEED_MAX)`）だけを指定の値に差し替える。
+   * カードのシャッフルなど、ほかの乱数は本物のまま使う。
+   *
+   * @param seed - シードとして返す値
+   */
+  function mockCryptoSeed(seed: number): void {
+    const actual = randomModule.getSecureRandomInt;
+    vi.spyOn(randomModule, 'getSecureRandomInt').mockImplementation(
+      (min, max) =>
+        min === 0 && max === CRYPTO_SEED_MAX ? seed : actual(min, max),
+    );
+  }
+
+  /**
+   * シードを与えてゲームを始め、player-0 が暗号資産を買ったあと、
+   * END_TURN を繰り返して player-0 の価格の系列を返す。
+   *
+   * @param seed - ゲームのシード
+   * @param turns - END_TURN の回数
+   * @returns 各 END_TURN の後の player-0 の暗号資産価格
+   */
+  function playerZeroPrices(seed: number, turns: number): number[] {
+    mockCryptoSeed(seed);
+    let state = startGame({ altAssets: true });
+    vi.restoreAllMocks();
+    state = gameReducer(state, { type: 'BUY_CRYPTO', amount: 500 });
+    const prices: number[] = [];
+    for (let i = 0; i < turns; i++) {
+      state = gameReducer(state, { type: 'END_TURN' });
+      const p0 = state.players.find((p) => p.id === 'player-0')!;
+      prices.push(p0.cryptoHolding!.currentPrice);
+    }
+    return prices;
+  }
+
+  it('START_GAME でシードを作って状態に保存する', () => {
+    mockCryptoSeed(42);
+    expect(startGame({ altAssets: true }).cryptoSeed).toBe(42);
+  });
+
+  it('altAssets OFF のゲームではシードを作らない', () => {
+    expect(startGame().cryptoSeed).toBeUndefined();
+  });
+
+  it('シードが異なる 2 つのゲームでは、同じ席・同じターンの価格が異なる', () => {
+    const pricesA = playerZeroPrices(1, 1);
+    const pricesB = playerZeroPrices(2, 1);
+    expect(pricesA[0]).not.toBe(pricesB[0]);
+  });
+
+  it('同じシードの 2 つのゲームでは、価格の系列が一致する', () => {
+    const pricesA = playerZeroPrices(7, 6);
+    const pricesB = playerZeroPrices(7, 6);
+    expect(pricesA).toEqual(pricesB);
+  });
+
+  it('シードの無い状態（シード導入前の保存データ）は END_TURN でシードを作って保存する', () => {
+    let state = startGame({ altAssets: true });
+    state = gameReducer(state, { type: 'BUY_CRYPTO', amount: 500 });
+    const priceAfterBuy = itemAt(state.players, 0).cryptoHolding!.currentPrice;
+    state = { ...state, cryptoSeed: undefined };
+
+    mockCryptoSeed(99);
+    state = gameReducer(state, { type: 'END_TURN' });
+
+    expect(state.cryptoSeed).toBe(99);
+    const p0 = state.players.find((p) => p.id === 'player-0')!;
+    expect(p0.cryptoHolding!.currentPrice).toBe(
+      calculateNextCryptoPrice(
+        priceAfterBuy,
+        CRYPTO_INITIAL_PRICE,
+        1,
+        'player-0',
+        99,
+      ),
+    );
   });
 });

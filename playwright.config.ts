@@ -8,10 +8,13 @@ export default defineConfig({
   testDir: './e2e',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // 再試行で成功した（flaky な）テストも、CI では失敗として扱う
+  failOnFlakyTests: !!process.env.CI,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://localhost:4173/monopo/',
-    trace: 'on-first-retry',
+    // CI では、失敗した実行のトレースを後の再試行が成功しても残す
+    trace: process.env.CI ? 'retain-on-failure' : 'on-first-retry',
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
