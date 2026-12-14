@@ -60,12 +60,6 @@
       "addLabels": ["npm"]
     },
     {
-      "description": "pip の更新には python ラベルを付ける",
-      "matchManagers": ["pip_requirements"],
-      "addLabels": ["python"],
-      "groupName": "pip"
-    },
-    {
       "description": "pre-commit hooks は 1 PR にまとめる (Dependabot の groups.hooks と同じ)。ラベルも従来どおり security を付ける",
       "matchManagers": ["pre-commit"],
       "addLabels": ["security"],

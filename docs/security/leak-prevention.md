@@ -126,15 +126,13 @@ CI の監査ワークフロー (`.github/workflows/permissions-audit.yml`) に�
 - **必須**: 開発環境には [TruffleHog](https://github.com/trufflesecurity/trufflehog) をインストールしてください（例: `brew install trufflehog`）。未インストールの場合、コミット時にエラーが発生してブロックされます。
 - **オフライン時の回避策**: TruffleHog はデフォルトでシークレットの有効性を外部プロバイダに問い合わせて検証するため、オフライン環境ではコミットが失敗する場合があります。その場合は `SKIP=trufflehog git commit ...` のようにフックを一時的にスキップしてください。
 
-### Renovate による pre-commit フック・GitHub Actions・Python (pip) パッケージの自動更新とグループ化
+### Renovate による pre-commit フック・GitHub Actions の自動更新とグループ化
 
 Renovate（`.github/renovate.json`）で、`pre-commit` フックと CI ワークフローで利用する GitHub Actions の自動更新を有効にしています。`pre-commit` フックには、シークレット検知ツール（gitleaks, trufflehog, detect-secrets）が含まれます。新しいシークレットパターンへの対応や脆弱性修正が継続的に取り込まれるため、漏洩防止の防御力が維持されます。依存更新は #708 で Dependabot から Renovate へ移行しており、`.github/dependabot.yml` はリポジトリにありません。Dependabot の設定ファイルを新しく作ると、同じ依存の更新 PR が Renovate と Dependabot から二重に作られます。
 
-更新 PR の乱立によるアラート疲労を防ぐため、GitHub Actions・`pre-commit`・pip の**バージョン更新**は、`packageRules` の `groupName` でそれぞれ 1 つの PR にまとめています。ただしメジャー版の更新は、Renovate の既定（`separateMajorMinor: true`）により、同じグループでもマイナー・パッチの更新とは別の PR になります（例: #1008）。`bun.lock` は `lockFileMaintenance` で週 1 回作り直し、`package.json` の範囲内で推移的依存も更新します。
+更新 PR の乱立によるアラート疲労を防ぐため、GitHub Actions・`pre-commit` の**バージョン更新**は、`packageRules` の `groupName` でそれぞれ 1 つの PR にまとめています。ただしメジャー版の更新は、Renovate の既定（`separateMajorMinor: true`）により、同じグループでもマイナー・パッチの更新とは別の PR になります（例: #1008）。`bun.lock` は `lockFileMaintenance` で週 1 回作り直し、`package.json` の範囲内で推移的依存も更新します。
 
 一方、**脆弱性修正**の PR は `vulnerabilityAlerts` の設定で作られ、Renovate の既定（`groupName: null`）によりグループ化の対象外です。本リポジトリでは `minimumReleaseAge`（3 日の待機）と `schedule` の対象からも外しているため、脆弱性修正は他のバージョン更新の検証待ちでブロックされず、個別の PR として即時に作られます。Renovate はこの PR を、GitHub の Dependabot alerts（リポジトリ設定で有効）を読み取って作ります。そのため Dependabot alerts を無効にすると、脆弱性修正の PR も作られなくなります。Dependabot 自身が修正 PR を作る Dependabot security updates はリポジトリ設定で無効にしているため、脆弱性修正の PR が Dependabot から届くことはありません。
-
-**pip 対象ファイルに関する備考**: `requirements-ddgs.txt` はファイル先頭のコメントの通り `pip-compile --allow-unsafe --generate-hashes --no-index --output-file=requirements-ddgs.txt requirements.in` で生成されたハッシュ固定ファイルです。ただし、対応する `requirements.in` はリポジトリに含まれていません。Renovate は `pip_requirements` マネージャーでこのファイルを通常の requirements ファイルとして扱い、バージョンと `--hash` の値を書き換えた更新 PR を作ります（例: #996）。`requirements.in` の追加を検討する場合は、`pip-compile` による依存関係管理（上限バージョンの明示や再コンパイルの自動化など）へ移行する設計変更として位置づけてください。
 
 ### 追加のカスタム漏洩検知・抑止対策 (Gitleaks 強化 - IMDS・インフラ情報露出防止)
 
