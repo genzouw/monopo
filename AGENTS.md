@@ -40,7 +40,7 @@
 - **MUST NOT**: サードパーティ GitHub Action をタグ参照 (`@v1` 等) のみで導入すること。**フルコミット SHA で pin** すること。
 - **MUST NOT**: 上記の MUST NOT に抵触する既存ワークフロー（スケジュール実行を停止して `workflow_dispatch` のみ残しているものを含む）の再開・移行・再導入。新規の構成追加だけでなく、既存の非準拠ワークフローを復活・移行させる変更も同様に禁止する。許可するのは、撤去（削除）または完全無料の代替への置き換えのみ。
 - **MUST NOT**: ローカル LLM (Ollama / llama.cpp / LocalAI / vLLM 等) を CI の runner 上で起動し、その推論結果を使う自動化の追加。PR レビュー、Issue トリアージ、アクセシビリティ検査、ドキュメント生成、ハルシネーション検知など、用途を問わない。
-  - API キーも課金も不要ですが、それは採用の理由にならない。runner の CPU で動かせる小型モデル (`qwen2.5-coder:0.5b` 等) は出力の質が低く、有害な修正提案を PR に投稿した実例がある ([genzouw/monopo#664](https://github.com/genzouw/monopo/issues/664))。
+  - API キーも課金も不要だが、それは採用の理由にならない。runner の CPU で動かせる小型モデル (`qwen2.5-coder:0.5b` 等) は出力の質が低く、有害な修正提案を PR に投稿した実例がある ([genzouw/monopo#664](https://github.com/genzouw/monopo/issues/664))。
   - 「完全無料・シークレットレスな AI 自動化」を掲げた [genzouw/toique#961](https://github.com/genzouw/toique/pull/961) は、同種の PR としてクローズ済み。類似の PR を作成しないこと。
   - モデルや実行方法を差し替えても (別のモデル、別のランタイム、コンテナ実行、self-hosted runner) 同じく MUST NOT。
   - 禁止しているのは CI/CD および自動化ワークフローへの組み込み。開発者個人の端末で Ollama 等を動かすことは **MAY**。
