@@ -1093,6 +1093,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
   // 通常時の所持金マイナスチェック
   const settled = checkNegativeMoney(result);
 
+  // 手番終了の直後に移った先の負債処理が走ると、案内の上書きで資産イベントと景気の通知が消えるため、前に残す
+  if (action.type === 'END_TURN' && settled !== result) {
+    return {
+      ...settled,
+      message: [result.message, settled.message].filter(Boolean).join(' '),
+    };
+  }
+
   // 刑務所のロールの罰金で破産すると、手番が移ってさいころが戻り、出目が画面に残らないため通知に含める
   if (
     action.type === 'ROLL_FOR_JAIL' &&
@@ -2013,15 +2021,19 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         economyMessage,
       } = advanceTurn(state);
       const nextPlayer = getCurrentPlayer(nextState);
-      const turnAnnouncement =
-        (nextPlayer.inJail
+      // 移った先が所持金マイナスなら直後の負債処理が案内を出すため、実行できない操作を勧める告知は付けない
+      const isNextPlayerInDebt = nextPlayer.money < 0;
+      const turnAnnouncement = isNextPlayerInDebt
+        ? ''
+        : nextPlayer.inJail
           ? `${nextPlayer.name}のばんだよ！刑務所にいるよ`
-          : `${nextPlayer.name}のばんだよ！サイコロをふろう！`) +
-        economyMessage;
+          : `${nextPlayer.name}のばんだよ！サイコロをふろう！`;
 
       return {
         ...nextState,
-        message: [...eventMessages, turnAnnouncement].join(' '),
+        message: [...eventMessages, turnAnnouncement, economyMessage.trim()]
+          .filter(Boolean)
+          .join(' '),
       };
     }
 

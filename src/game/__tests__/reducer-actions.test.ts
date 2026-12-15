@@ -1,5 +1,5 @@
 import * as randomModule from '../random';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { createInitialGameState, gameReducer } from '../reducer';
 import type { GameState, Card, Player } from '../types';
 import type { GameAction } from '../actions';
@@ -1694,6 +1694,118 @@ describe('ゲーム終了後のアクション', () => {
     expect(next.phase).toBe('playing');
     expect(next.winnerId).toBeNull();
     expect(next.players.every((p) => !p.isBankrupt)).toBe(true);
+  });
+});
+
+// ── END_TURN で移った先の所持金がマイナス ──
+
+describe('END_TURN で移った先の所持金がマイナスのときの通知', () => {
+  const DIVIDEND = 'プレイヤー1にESG投資の配当金$50が支払われました。';
+  const RECESSION = '📊景気が不況になったよ！';
+
+  /**
+   * player-0 の手番終了で ESG 配当と景気の変化（通常 → 不況）が起きる状態を返す。
+   *
+   * @param playerCount - プレイヤーの人数
+   * @param nextPlayer - 手番が移る player-1 へ上書きする値
+   * @returns `END_TURN` を送る直前の状態
+   */
+  function beforeEndTurnWithEvents(
+    playerCount: number,
+    nextPlayer: Partial<GameState['players'][0]>,
+  ): GameState {
+    const state = withPropertyOwner(
+      startedGame(playerCount),
+      'mediterranean',
+      'player-1',
+    );
+    // startedGame 後にモック設定（山札のシャッフルに影響させない）
+    vi.spyOn(randomModule, 'getSecureRandom').mockReturnValue(0.8);
+    return {
+      ...state,
+      features: { altAssets: true, macroEconomy: true },
+      economyStatus: 'normal',
+      turnCount: 9,
+      dice: { values: [1, 2], doubles: 0, rolled: true },
+      turnPhase: 'endTurn',
+      players: state.players.map((p) => {
+        if (p.id === 'player-0') {
+          return { ...p, esgHoldings: [{ amount: 1000, investedTurn: 0 }] };
+        }
+        if (p.id === 'player-1') return { ...p, ...nextPlayer };
+        return p;
+      }),
+    };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    {
+      name: '自動破産',
+      playerCount: 3,
+      nextPlayer: { money: -10, properties: [] },
+      guide: 'プレイヤー2ははさんしたよ…',
+    },
+    {
+      name: '自動破産でゲーム終了',
+      playerCount: 2,
+      nextPlayer: { money: -10, properties: [] },
+      guide: 'プレイヤー1のかちだよ！🎉',
+    },
+    {
+      name: '強制売却',
+      playerCount: 3,
+      nextPlayer: { money: -10, properties: ['mediterranean'] },
+      guide: 'プレイヤー2のおかねがマイナスだよ！物件を売ってお金をつくろう！',
+    },
+    {
+      name: 'アセットの自動清算',
+      playerCount: 3,
+      nextPlayer: {
+        money: -10,
+        properties: [],
+        cryptoHolding: { units: 1, initialPrice: 1000, currentPrice: 1000 },
+      },
+      guide: 'プレイヤー2のアセットを売って借金を返したよ！',
+    },
+  ])(
+    '$name でも、資産イベントと景気の通知を案内の前に残す',
+    ({ playerCount, nextPlayer, guide }) => {
+      const state = beforeEndTurnWithEvents(playerCount, nextPlayer);
+
+      const next = gameReducer(state, { type: 'END_TURN' });
+
+      expect(next.message).toBe(`${DIVIDEND} ${RECESSION} ${guide}`);
+    },
+  );
+
+  it('資産イベントも景気の変化も無ければ、負債処理の案内だけになる', () => {
+    const state = startedGame(3);
+    const next = gameReducer(
+      {
+        ...state,
+        turnPhase: 'endTurn',
+        players: state.players.map((p) =>
+          p.id === 'player-1' ? { ...p, money: -10, properties: [] } : p,
+        ),
+      },
+      { type: 'END_TURN' },
+    );
+
+    expect(next.message).toBe('プレイヤー2ははさんしたよ…');
+  });
+
+  it('移った先の所持金がちょうど 0 なら、さいころを勧める手番の告知を出す', () => {
+    const state = beforeEndTurnWithEvents(3, { money: 0 });
+
+    const next = gameReducer(state, { type: 'END_TURN' });
+
+    expect(next.message).toBe(
+      `${DIVIDEND} プレイヤー2のばんだよ！サイコロをふろう！ ${RECESSION}`,
+    );
   });
 });
 

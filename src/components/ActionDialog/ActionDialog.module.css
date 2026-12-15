@@ -1,3 +1,9 @@
+/* 強制売却のダイアログ内に出す通知 */
+.forcedMessage {
+  margin: 0 0 12px;
+  font-size: 13px;
+  text-align: center;
+}
 .propertyInfo {
   text-align: center;
   padding: 12px 0;
