@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     # Playwright のブラウザ取得と E2E の実行が加わるため、ci.yml の e2e ジョブに合わせる（実測後に見直す）
     timeout-minutes: 15
+    outputs:
+      index_sha256: ${{ steps.index.outputs.sha256 }}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -29,6 +31,9 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run build
+      # index.html はハッシュ付きのアセット名を含むため、verify で公開された版の判定に使う
+      - id: index
+        run: echo "sha256=$(sha256sum dist/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       # 公開前に本番ビルドを実ブラウザで開き、白画面でないことを確かめる。失敗すると deploy ジョブへ進まない
       - name: Cache Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -75,9 +80,10 @@ jobs:
   # 利用者が開く公開 URL で、白画面とコンソールエラーがないことを確かめる。
   # 公開後に動くため公開は止めず、失敗は実行結果に残す
   verify:
-    needs: deploy
+    needs: [build, deploy]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 古い版のキャッシュが切れるまでの待ち時間を含める
+    timeout-minutes: 20
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -97,6 +103,22 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('**/bun.lock') }}
       - name: Install Playwright Chromium
         run: bunx playwright install --with-deps chromium --only-shell
+      # 公開直後は CDN が直前の版を返すことがあるため、今回の版に切り替わるまで待つ。
+      # 待つ上限は、公開 URL の max-age (600 秒) を超える長さにする。
+      # ブラウザと同じ圧縮のキャッシュを確かめるため --compressed を付ける
+      - name: Wait for the new version
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+          EXPECTED_SHA256: ${{ needs.build.outputs.index_sha256 }}
+        run: |
+          test -n "$PAGE_URL"
+          test -n "$EXPECTED_SHA256"
+          for _ in $(seq 42); do
+            if curl -fsSL --compressed --max-time 10 "$PAGE_URL" | sha256sum | grep -F -- "$EXPECTED_SHA256" > /dev/null; then exit 0; fi
+            sleep 15
+          done
+          echo "::error::公開 URL が今回のビルドの index.html を返しません"
+          exit 1
       - name: E2E Smoke against the published URL (Playwright)
         env:
           E2E_BASE_URL: ${{ needs.deploy.outputs.page_url }}
