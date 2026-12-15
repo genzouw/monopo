@@ -53,6 +53,8 @@ bun run dev
 - `bun run test`: Vitest を使用してテストを実行する
 - `bun run test:coverage`: テストのカバレッジを計測する
 - `bun run test:e2e`: Playwright を使用して本番ビルドの E2E スモークテストを実行する（事前に `bun run build` でのビルドと `bunx playwright install chromium webkit` によるブラウザのインストールが必要）。ビルド前に実行すると `vite preview` が空の `dist/` を配信し失敗する
+- `E2E_BASE_URL=<URL> bun run test:e2e --project=chromium e2e/smoke.spec.ts`: 指定した URL を開いてスモークテストを実行する（ビルドと `vite preview` は不要）。main への push では、`Deploy to GitHub Pages` の `verify` ジョブが公開後の URL に対して実行する。このジョブは、公開 URL が今回のビルドの `index.html` を返すまで待ってから実行する。`verify` は公開を止めないため、失敗した版は公開されたままになる
+  - `verify` を再実行するのは、`Deploy to GitHub Pages` に実行中・待機中の後発の実行が無いときに限る（再実行は実行中の後発のデプロイを取り消す）。再実行する対象は、公開中の版を公開した実行（`deploy` が最後に成功した実行）にする
 - `bun run test:e2e:visual`: セットアップ画面と盤面の初期表示を、基準画像（`e2e/visual.spec.ts-snapshots/`）と比較する。基準画像は CI の Linux ランナーで作るため、CI の Linux ランナー以外ではスキップする。見た目を意図して変えたときは、Actions の `Update Screenshots` をそのブランチを選んで実行し、Artifact `screenshots` の画像をコミットする。`@playwright/test` や、`visual` ジョブと `Update Screenshots` のランナーの版（`runs-on`。Renovate が更新する）を上げる PR で比較が失敗したときも、同じ手順で撮り直す
 - `bun run lint`: ESLint を使用してコードを静的解析する
 - `bun run format`: Prettier を使用してコードのフォーマットを行う
