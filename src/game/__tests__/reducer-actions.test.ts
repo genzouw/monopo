@@ -1837,3 +1837,117 @@ describe('不正な状態でのアクション', () => {
     expect(next).toEqual(state);
   });
 });
+
+// ── 数値の条件式の境界 ──
+
+describe('数値の条件式の境界', () => {
+  /** 指定したマスの値だけを差し替えた盤面を持つ状態を返す。 */
+  function withSpace(
+    state: GameState,
+    id: string,
+    patch: { price?: number; houseCost?: number },
+  ): GameState {
+    return {
+      ...state,
+      board: state.board.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+    };
+  }
+
+  /** player-0 が茶色グループを独占し、家を houses 軒建てた状態を返す。 */
+  function brownMonopo(houses: number): GameState {
+    let state = startedGame();
+    state = withPropertyOwner(state, 'mediterranean', 'player-0', { houses });
+    state = withPropertyOwner(state, 'baltic', 'player-0', { houses });
+    return withCurrentPlayer(state, {
+      properties: ['mediterranean', 'baltic'],
+    });
+  }
+
+  it.each([
+    {
+      title: '価格が 0 の物件は BUY_PROPERTY で買わない',
+      state: withSpace(
+        withCurrentPlayer(startedGame(), { position: 1 }),
+        'mediterranean',
+        { price: 0 },
+      ),
+      action: { type: 'BUY_PROPERTY' },
+    },
+    {
+      title: '金額が 0 の税金マスは PAY_TAX で何もしない',
+      state: withSpace(
+        withCurrentPlayer(startedGame(), { position: 4 }),
+        'income-tax',
+        { price: 0 },
+      ),
+      action: { type: 'PAY_TAX' },
+    },
+    {
+      title: '建築費が 0 の物件には BUILD_HOUSE で建てない',
+      state: withSpace(brownMonopo(0), 'mediterranean', { houseCost: 0 }),
+      action: { type: 'BUILD_HOUSE', propertyId: 'mediterranean' },
+    },
+    {
+      title: '建築費が 0 の物件の家は SELL_HOUSE で売らない',
+      state: withSpace(brownMonopo(1), 'mediterranean', { houseCost: 0 }),
+      action: { type: 'SELL_HOUSE', propertyId: 'mediterranean' },
+    },
+  ] satisfies { title: string; state: GameState; action: GameAction }[])(
+    '$title',
+    ({ state, action }) => {
+      expect(gameReducer(state, action)).toEqual(state);
+    },
+  );
+
+  it('FORCE_BUY で取り壊した家の建築費の半額を元の持ち主に返す', () => {
+    let state = startedGame();
+    state = withPropertyOwner(state, 'mediterranean', 'player-1', {
+      houses: 2,
+    });
+    state = withCurrentPlayer(state, { position: 1, money: 1000 });
+
+    const next = gameReducer(
+      { ...state, turnPhase: 'forceBuy' },
+      { type: 'FORCE_BUY' },
+    );
+
+    // 家 2 軒の乗数は 3.8 倍。cost = 228、持ち主は 60% の 136 と取り壊し分の 50 を受け取る
+    expect(next.players[0]?.money).toBe(772);
+    expect(next.players[1]?.money).toBe(1686);
+  });
+
+  it('家賃の配当は持ち株のあるプレイヤーの所持金だけに加える', () => {
+    let state = startedGame(4);
+    state = withPropertyOwner(state, 'baltic', 'player-1', { houses: 5 });
+    state = {
+      ...state,
+      features: { stocks: true },
+      players: state.players.map((p) =>
+        p.id === 'player-2' ? { ...p, stocks: { brown: 1 } } : p,
+      ),
+      dice: { values: [1, 2], doubles: 0, rolled: true },
+      turnPhase: 'moving',
+    };
+
+    const next = gameReducer(state, { type: 'FINISH_MOVING' });
+
+    // 家賃 450 のうち 10% の 45 が配当になる
+    expect(next.players.map((p) => p.money)).toEqual([1050, 1905, 1545, 1500]);
+  });
+
+  it('景気が有効なら GO 通過の社会配当に景気の乗数を掛ける', () => {
+    let state = withCurrentPlayer(startedGame(), { position: 38 });
+    state = {
+      ...state,
+      features: { macroEconomy: true },
+      economyStatus: 'recession',
+      dice: { values: [1, 2], doubles: 0, rolled: true },
+      turnPhase: 'moving',
+    };
+
+    const next = gameReducer(state, { type: 'FINISH_MOVING' });
+
+    // 不景気は 0.7 倍。自分は 150 → 105、ほかのプレイヤーは 50 → 35
+    expect(next.players.map((p) => p.money)).toEqual([1605, 1535]);
+  });
+});

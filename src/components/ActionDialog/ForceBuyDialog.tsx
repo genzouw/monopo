@@ -35,7 +35,7 @@ export default function ForceBuyDialog({
   const canAfford = currentPlayer.money >= cost;
   const toOwner = Math.floor(cost * 0.6);
   const houseSellBack =
-    houses > 0 && space.houseCost
+    houses > 0 && space.houseCost !== undefined
       ? Math.floor(space.houseCost * houses * 0.5)
       : 0;
 

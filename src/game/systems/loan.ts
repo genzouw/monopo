@@ -199,7 +199,7 @@ export function liquidateNonPropertyAssets(
   if (updated.stocks && stockMarket) {
     for (const [color, shares] of Object.entries(updated.stocks)) {
       const market = stockMarket[color as ColorGroup];
-      if (market && shares && shares > 0) {
+      if (market && shares > 0) {
         proceeds +=
           getEffectiveStockPrice(market.pricePerShare, economyStatus) * shares;
       }

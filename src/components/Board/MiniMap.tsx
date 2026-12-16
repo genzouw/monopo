@@ -95,7 +95,7 @@ const MiniMap = memo(function MiniMap({
           );
         })}
         <div className={styles.miniCenter}>
-          {!!overlay && (
+          {Boolean(overlay) && (
             <div className={styles.miniCenterOverlay}>{overlay}</div>
           )}
           {children ?? '🎲'}
