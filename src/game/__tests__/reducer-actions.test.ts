@@ -1854,7 +1854,7 @@ describe('数値の条件式の境界', () => {
   }
 
   /** player-0 が茶色グループを独占し、家を houses 軒建てた状態を返す。 */
-  function brownMonopoly(houses: number): GameState {
+  function brownMonopo(houses: number): GameState {
     let state = startedGame();
     state = withPropertyOwner(state, 'mediterranean', 'player-0', { houses });
     state = withPropertyOwner(state, 'baltic', 'player-0', { houses });
@@ -1884,12 +1884,12 @@ describe('数値の条件式の境界', () => {
     },
     {
       title: '建築費が 0 の物件には BUILD_HOUSE で建てない',
-      state: withSpace(brownMonopoly(0), 'mediterranean', { houseCost: 0 }),
+      state: withSpace(brownMonopo(0), 'mediterranean', { houseCost: 0 }),
       action: { type: 'BUILD_HOUSE', propertyId: 'mediterranean' },
     },
     {
       title: '建築費が 0 の物件の家は SELL_HOUSE で売らない',
-      state: withSpace(brownMonopoly(1), 'mediterranean', { houseCost: 0 }),
+      state: withSpace(brownMonopo(1), 'mediterranean', { houseCost: 0 }),
       action: { type: 'SELL_HOUSE', propertyId: 'mediterranean' },
     },
   ] satisfies { title: string; state: GameState; action: GameAction }[])(
