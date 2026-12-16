@@ -63,7 +63,12 @@ export default function BuildDialog({
     const props: BoardSpace[] = [];
     for (const id of currentPlayer.properties) {
       const space = getSpaceById(id, board);
-      if (space && space.type === 'property' && space.houseCost) {
+      if (
+        space &&
+        space.type === 'property' &&
+        space.houseCost !== undefined &&
+        space.houseCost !== 0
+      ) {
         props.push(space);
       }
     }

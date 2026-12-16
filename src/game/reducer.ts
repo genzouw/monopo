@@ -128,13 +128,17 @@ function distributeSocialDividend(
   newPos: number,
 ): SocialDividendExtResult {
   // P2-a 拡張: macroEconomy 有効時は GO 通過ボーナスにも景気乗数を適用する
-  const useEconomy = isMacroEconomyEnabled(state) && state.economyStatus;
-  const selfBonusBase = useEconomy
-    ? applyEconomyFactor(SOCIAL_DIVIDEND_SELF, state.economyStatus!)
-    : SOCIAL_DIVIDEND_SELF;
-  const othersBonus = useEconomy
-    ? applyEconomyFactor(SOCIAL_DIVIDEND_OTHERS, state.economyStatus!)
-    : SOCIAL_DIVIDEND_OTHERS;
+  const economyStatus = isMacroEconomyEnabled(state)
+    ? state.economyStatus
+    : undefined;
+  const selfBonusBase =
+    economyStatus !== undefined
+      ? applyEconomyFactor(SOCIAL_DIVIDEND_SELF, economyStatus)
+      : SOCIAL_DIVIDEND_SELF;
+  const othersBonus =
+    economyStatus !== undefined
+      ? applyEconomyFactor(SOCIAL_DIVIDEND_OTHERS, economyStatus)
+      : SOCIAL_DIVIDEND_OTHERS;
 
   const currentPlayer = getCurrentPlayer(state);
   // DONATE アクションで蓄積された寄付額を GO 通過時に控除として適用し、クリアする
@@ -831,7 +835,7 @@ function handleLanding(state: GameState): GameState {
         if (p.id === player.id) return { ...p, money: p.money - rent };
         if (p.id === owner.id) return { ...p, money: p.money + ownerProceeds };
         const dividend = dividends[p.id];
-        if (dividend) return { ...p, money: p.money + dividend };
+        if (dividend !== undefined) return { ...p, money: p.money + dividend };
         return p;
       });
 
@@ -1252,8 +1256,8 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       const player = getCurrentPlayer(state);
       const space = getSpaceAt(state.board, player.position);
       if (
-        !space ||
-        !space.price ||
+        space.price === undefined ||
+        space.price === 0 ||
         !isPurchasableSpace(state.propertyStates, space.id)
       )
         return state;
@@ -1290,8 +1294,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       const player = getCurrentPlayer(state);
       const space = getSpaceAt(state.board, player.position);
       // 購入できないマスでオークションを始めると、落札時に物件の状態が見つからず例外になる
-      if (!space || !isPurchasableSpace(state.propertyStates, space.id))
-        return state;
+      if (!isPurchasableSpace(state.propertyStates, space.id)) return state;
 
       const startingBid = space.price ?? 0;
       const auction: AuctionState = {
@@ -1469,7 +1472,6 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
     case 'DRAW_CARD': {
       const player = getCurrentPlayer(state);
       const space = getSpaceAt(state.board, player.position);
-      if (!space) return state;
 
       const isChance = space.type === 'chance';
       const deck = isChance ? state.cards.chance : state.cards.communityChest;
@@ -1503,7 +1505,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
     case 'PAY_TAX': {
       const player = getCurrentPlayer(state);
       const space = getSpaceAt(state.board, player.position);
-      if (!space || !space.price) return state;
+      if (space.price === undefined || space.price === 0) return state;
 
       const newState = updateCurrentPlayer(state, {
         money: player.money - space.price,
@@ -1530,7 +1532,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         return state;
 
       const space = getSpaceById(action.propertyId, state.board);
-      if (!space?.houseCost) return state;
+      if (space?.houseCost === undefined || space.houseCost === 0) return state;
 
       const currentPropState = getPropertyState(
         state.propertyStates,
@@ -1576,7 +1578,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         return state;
 
       const space = getSpaceById(action.propertyId, state.board);
-      if (!space?.houseCost) return state;
+      if (space?.houseCost === undefined || space.houseCost === 0) return state;
 
       const currentPropState = getPropertyState(
         state.propertyStates,
@@ -1629,7 +1631,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
 
       // 家の取り壊し: 建設費の半額を元の持ち主に返す
       const houseSellBack =
-        propState.houses > 0 && space.houseCost
+        propState.houses > 0 && space.houseCost !== undefined
           ? Math.floor(space.houseCost * propState.houses * 0.5)
           : 0;
 

@@ -86,7 +86,7 @@ const MemoizedPlayerChip = memo(function MemoizedPlayerChip({
           .filter(Boolean)
           .join(' ')}
         onClick={(e) => {
-          if (isDisabled || !onPlayerClick) {
+          if (isDisabled) {
             e.stopPropagation();
             return;
           }

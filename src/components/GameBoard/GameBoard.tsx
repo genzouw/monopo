@@ -416,7 +416,6 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
     if (!detailPlayer) return [];
     const board = state.board;
     const propertyStates = state.propertyStates;
-    if (!board || !propertyStates) return [];
     const props: { space: BoardSpace; state: PropertyState }[] = [];
     for (const id of detailPlayer.properties) {
       const space = getSpaceById(id, board);
@@ -625,7 +624,7 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
       </button>
 
       {/* Dialogs */}
-      {showPurchaseDialog && currentSpace && (
+      {showPurchaseDialog && (
         <PurchaseDialog
           space={currentSpace}
           currentPlayer={currentPlayer}
@@ -778,14 +777,9 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
       {state.turnPhase === 'tradeConfirm' &&
         state.trade &&
         (() => {
-          const from = state.trade
-            ? playersById[state.trade.fromPlayerId]
-            : undefined;
-          const to = state.trade
-            ? playersById[state.trade.toPlayerId]
-            : undefined;
           const offer = state.trade;
-          if (!offer) return null;
+          const from = playersById[offer.fromPlayerId];
+          const to = playersById[offer.toPlayerId];
           const offerSpaces = tradeOfferSpaces;
           const requestSpaces = tradeRequestSpaces;
           return (
@@ -982,7 +976,7 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
                       <span>💰 かかく</span>
                       <span style={{ fontWeight: 700 }}>${space.price}</span>
                     </div>
-                    {!!space.mortgageValue && (
+                    {(space.mortgageValue ?? 0) !== 0 && (
                       <div
                         style={{
                           display: 'flex',
@@ -1000,7 +994,7 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
                   </>
                 )}
 
-                {isProp && !!space.houseCost && (
+                {isProp && (space.houseCost ?? 0) !== 0 && (
                   <div
                     style={{
                       display: 'flex',
@@ -1241,11 +1235,7 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
                         {space.name}
                       </span>
                       <span style={{ color: 'var(--color-text-light)' }}>
-                        {ps?.houses === 5
-                          ? '🏨'
-                          : ps?.houses
-                            ? '🏠'.repeat(ps.houses)
-                            : ''}
+                        {ps?.houses === 5 ? '🏨' : '🏠'.repeat(ps?.houses ?? 0)}
                       </span>
                     </div>
                   ))}

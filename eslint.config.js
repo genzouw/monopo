@@ -60,6 +60,21 @@ export default defineConfig([
           considerDefaultExhaustiveForUnions: false,
         },
       ],
+      // 数値を条件式にそのまま書くと「0」と「値がない」の区別がコードから消えるため、比較で意図を明示させる。
+      // このゲームは所持金・家の数・持ち株数など、0 が正当な値になる数値を多く扱う
+      '@typescript-eslint/strict-boolean-expressions': [
+        'error',
+        {
+          allowString: true,
+          allowNullableString: true,
+          allowNullableObject: true,
+          allowNullableBoolean: true,
+          allowAny: false,
+          allowNullableEnum: false,
+          allowNumber: false,
+          allowNullableNumber: false,
+        },
+      ],
     },
   },
   // tsconfig の projectService が拾えないファイル（Bun 用スクリプト・Playwright 設定）は型情報つきルールの対象外にする
