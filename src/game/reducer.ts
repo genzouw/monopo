@@ -19,6 +19,8 @@ import {
   getCurrentPlayer,
   getSpaceAt,
   getSpaceById,
+  getSpaceByIdOrThrow,
+  getPlayerOrThrow,
   calculateRent,
   canBuildHouse,
   canSellHouse,
@@ -795,7 +797,7 @@ function handleLanding(state: GameState): GameState {
       }
 
       // 他のプレイヤーが持っている → 家賃を払う
-      const owner = state.players.find((p) => p.id === propState.ownerId)!;
+      const owner = getPlayerOrThrow(state.players, propState.ownerId);
       const baseRent = calculateRent(
         space.id,
         state.propertyStates,
@@ -846,7 +848,7 @@ function handleLanding(state: GameState): GameState {
       );
       const forceBuyCost = Math.floor((space.price ?? 0) * forceBuyMultiplier);
       const forceBuyMultiplierDisplay = forceBuyMultiplier.toFixed(1);
-      const playerAfterRent = newPlayers.find((p) => p.id === player.id)!;
+      const playerAfterRent = getPlayerOrThrow(newPlayers, player.id);
       if (forceBuyCost > 0 && playerAfterRent.money >= forceBuyCost) {
         return {
           ...state,
@@ -1368,10 +1370,11 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       if (auctionEnded) {
         // 落札者がいれば物件を渡す
         if (auction.currentBidderId) {
-          const winner = state.players.find(
-            (p) => p.id === auction.currentBidderId,
-          )!;
-          const space = getSpaceById(auction.propertyId, state.board)!;
+          const winner = getPlayerOrThrow(
+            state.players,
+            auction.currentBidderId,
+          );
+          const space = getSpaceByIdOrThrow(auction.propertyId, state.board);
           const transferred = transferProperties(state, [
             {
               propertyId: auction.propertyId,
@@ -1413,7 +1416,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         // 売却オークション (SELL_PROPERTY 由来) の場合は、売却者に開始価格を入金し
         // 物件は空白地化する
         if (auction.sellerId) {
-          const space = getSpaceById(auction.propertyId, state.board)!;
+          const space = getSpaceByIdOrThrow(auction.propertyId, state.board);
           const newPlayers = state.players.map((p) => {
             if (p.id === auction.sellerId) {
               return {
@@ -1626,7 +1629,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       if (player.money < cost) return state;
 
       const ownerId = propState.ownerId;
-      const owner = state.players.find((p) => p.id === ownerId)!;
+      const owner = getPlayerOrThrow(state.players, ownerId);
       const toOwner = Math.floor(cost * 0.6);
 
       // 家の取り壊し: 建設費の半額を元の持ち主に返す
@@ -1791,10 +1794,8 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       if (!state.trade) return state;
       if (!validateTradeOffer(state, state.trade).isValid) return state;
       const offer = state.trade;
-      const fromPlayer = state.players.find(
-        (p) => p.id === offer.fromPlayerId,
-      )!;
-      const toPlayer = state.players.find((p) => p.id === offer.toPlayerId)!;
+      const fromPlayer = getPlayerOrThrow(state.players, offer.fromPlayerId);
+      const toPlayer = getPlayerOrThrow(state.players, offer.toPlayerId);
 
       // プロパティの移転
       const newFromProps = fromPlayer.properties
