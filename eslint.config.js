@@ -126,6 +126,14 @@ export default defineConfig([
       ],
     },
   },
+  // E2E テスト（Playwright）も、前提が崩れたら失敗すれば足りるため、! で undefined・null の可能性を消してよい。
+  // vitest のルールは Playwright のテストに当てはまらないため、! の例外だけを分けて設ける
+  {
+    files: ['e2e/**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'off',
+    },
+  },
   // テストの書き方の誤り（アサーションの無いテスト、条件付きの expect、重複したタイトルなど）を検出する
   {
     files: ['src/**/*.test.{ts,tsx}'],
