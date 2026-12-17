@@ -203,9 +203,11 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
   };
 
   const handlePlaceBid = (increment: number) => {
+    // 競売中でなければ入札できない（入札ボタンは競売中にだけ表示される）
+    if (!state.auction) return;
     dispatch({
       type: 'PLACE_BID',
-      amount: state.auction!.currentBid + increment,
+      amount: state.auction.currentBid + increment,
     });
   };
 

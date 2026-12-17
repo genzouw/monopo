@@ -1,6 +1,7 @@
 import { useReducer, useEffect, useState } from 'react';
 import { gameReducer, createInitialGameState } from './game/reducer';
 import { saveGame, loadGame, clearSave } from './game/storage';
+import { getPlayerOrThrow } from './game/rules';
 import type { GameState } from './game/types';
 import Setup from './components/Setup/Setup';
 import GameBoard from './components/GameBoard/GameBoard';
@@ -52,7 +53,10 @@ export default function App() {
   }
 
   if (state.phase === 'finished') {
-    const winner = state.players.find((p) => p.id === state.winnerId)!;
+    if (state.winnerId === null) {
+      throw new Error('勝者が決まっていません（winnerId: null）');
+    }
+    const winner = getPlayerOrThrow(state.players, state.winnerId);
     return (
       <div className={styles.app}>
         <div

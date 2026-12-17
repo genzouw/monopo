@@ -15,6 +15,22 @@ type BoardCache = {
 };
 const boardCacheMap = new WeakMap<BoardSpace[], BoardCache>();
 
+/**
+ * 分類ごとのマス ID 一覧へ ID を足す。分類の一覧が無ければ作る。
+ */
+function appendToGroup(
+  groups: Map<string, string[]>,
+  key: string,
+  spaceId: string,
+): void {
+  const group = groups.get(key);
+  if (group) {
+    group.push(spaceId);
+  } else {
+    groups.set(key, [spaceId]);
+  }
+}
+
 function getBoardCache(board: BoardSpace[]): BoardCache {
   let cache = boardCacheMap.get(board);
   if (!cache) {
@@ -25,11 +41,9 @@ function getBoardCache(board: BoardSpace[]): BoardCache {
     for (const space of board) {
       byId.set(space.id, space);
       if (space.color) {
-        if (!byColor.has(space.color)) byColor.set(space.color, []);
-        byColor.get(space.color)!.push(space.id);
+        appendToGroup(byColor, space.color, space.id);
       }
-      if (!byType.has(space.type)) byType.set(space.type, []);
-      byType.get(space.type)!.push(space.id);
+      appendToGroup(byType, space.type, space.id);
     }
     cache = { byId, byColor, byType };
     boardCacheMap.set(board, cache);
@@ -96,6 +110,48 @@ export function getSpaceById(
   board: BoardSpace[],
 ): BoardSpace | undefined {
   return getBoardCache(board).byId.get(propertyId);
+}
+
+/**
+ * ID からマスを返す。見つからないことが状態の不整合を意味する呼び出し元で使う。
+ * 物件の所有状態や競売は盤面にあるマスの ID だけを指すため、見つからない場合は
+ * 状態が壊れている。黙って続行せず、どの ID が無かったかを含む例外を投げる。
+ *
+ * @param propertyId - マスの ID
+ * @param board - 盤面のマス一覧
+ * @returns 指定 ID のマス
+ * @throws {Error} 盤面に該当のマスが無いとき
+ */
+export function getSpaceByIdOrThrow(
+  propertyId: string,
+  board: BoardSpace[],
+): BoardSpace {
+  const space = getSpaceById(propertyId, board);
+  if (!space) {
+    throw new Error(`盤面にマスがありません（propertyId: ${propertyId}）`);
+  }
+  return space;
+}
+
+/**
+ * ID からプレイヤーを返す。見つからないことが状態の不整合を意味する呼び出し元で使う。
+ * 物件の所有者・競売の入札者・取引の当事者は `players` にいるプレイヤーだけを指すため、
+ * 見つからない場合は状態が壊れている。黙って続行せず、どの ID が無かったかを含む例外を投げる。
+ *
+ * @param players - プレイヤー一覧
+ * @param playerId - プレイヤーの ID
+ * @returns 指定 ID のプレイヤー
+ * @throws {Error} 該当のプレイヤーがいないとき
+ */
+export function getPlayerOrThrow(
+  players: readonly Player[],
+  playerId: string,
+): Player {
+  const player = players.find((p) => p.id === playerId);
+  if (!player) {
+    throw new Error(`プレイヤーが見つかりません（playerId: ${playerId}）`);
+  }
+  return player;
 }
 
 const EMPTY_COLOR_GROUP: readonly string[] = [];
@@ -165,7 +221,7 @@ export function calculateRent(
   const state = propertyStates[propertyId];
   if (!state?.ownerId) return 0;
   const cache = getBoardCache(board);
-  const space = cache.byId.get(propertyId)!;
+  const space = getSpaceByIdOrThrow(propertyId, board);
   if (space.type === 'railroad') {
     const owned = countOwnedByType(
       'railroad',
@@ -240,10 +296,9 @@ export function calculateTotalAssets(
   board: BoardSpace[],
 ): number {
   let total = player.money;
-  const cache = getBoardCache(board);
   for (const propId of player.properties) {
     const state = propertyStates[propId];
-    const space = cache.byId.get(propId)!;
+    const space = getSpaceByIdOrThrow(propId, board);
     total += space.mortgageValue ?? 0;
     if (state && state.houses > 0)
       total += Math.floor(((space.houseCost ?? 0) * state.houses) / 2);

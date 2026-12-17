@@ -49,6 +49,9 @@ export default defineConfig([
       '@eslint-react/static-components': 'off',
       '@eslint-react/unsupported-syntax': 'off',
       '@eslint-react/use-memo': 'off',
+      // ! は noUncheckedIndexedAccess や find の undefined を型の上で消し、実行時の例外を原因から離れた箇所で起こすため禁止する。
+      // recommendedTypeChecked には含まれず、strict 系の設定にだけ含まれるため個別に有効にする
+      '@typescript-eslint/no-non-null-assertion': 'error',
       // JSDoc の @deprecated が付いた API（依存パッケージ・DOM の型定義・自前のコード）の使用を検出する。
       // recommendedTypeChecked には含まれず、strictTypeChecked などの strict 系の設定にだけ含まれるため個別に有効にする
       '@typescript-eslint/no-deprecated': 'error',
@@ -123,6 +126,14 @@ export default defineConfig([
       ],
     },
   },
+  // E2E テスト（Playwright）も、前提が崩れたら失敗すれば足りるため、! で undefined・null の可能性を消してよい。
+  // vitest のルールは Playwright のテストに当てはまらないため、! の例外だけを分けて設ける
+  {
+    files: ['e2e/**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'off',
+    },
+  },
   // テストの書き方の誤り（アサーションの無いテスト、条件付きの expect、重複したタイトルなど）を検出する
   {
     files: ['src/**/*.test.{ts,tsx}'],
@@ -134,6 +145,8 @@ export default defineConfig([
         'error',
         { assertFunctionNames: ['expect', 'expect*', 'fc.assert'] },
       ],
+      // テストでは前提が崩れたら失敗すれば足りるため、! で undefined の可能性を消してよい
+      '@typescript-eslint/no-non-null-assertion': 'off',
     },
   },
   eslintConfigPrettier,

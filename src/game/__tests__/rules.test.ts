@@ -5,7 +5,9 @@ import { createInitialGameState, gameReducer } from '../reducer';
 import {
   calculateRent,
   getCurrentPlayer,
+  getPlayerOrThrow,
   getSpaceAt,
+  getSpaceByIdOrThrow,
   canBuildHouse,
   findNearestSpace,
   calculateTotalAssets,
@@ -463,6 +465,49 @@ describe('getCurrentPlayer', () => {
     expect(() =>
       getCurrentPlayer({ ...started, currentPlayerIndex: 2 }),
     ).toThrow('currentPlayerIndex: 2');
+  });
+});
+
+describe('getPlayerOrThrow', () => {
+  const players = [makePlayer({ id: 'p1' }), makePlayer({ id: 'p2' })];
+
+  it('指定IDのプレイヤーを返す', () => {
+    expect(getPlayerOrThrow(players, 'p2')).toBe(players[1]);
+  });
+
+  it('該当のプレイヤーがいなければ、見つからなかったIDを含む例外を投げる', () => {
+    expect(() => getPlayerOrThrow(players, 'ghost')).toThrow('playerId: ghost');
+  });
+});
+
+describe('getSpaceByIdOrThrow', () => {
+  it('指定IDのマスを返す', () => {
+    const first = itemAt(BOARD_SPACES, 0);
+    expect(getSpaceByIdOrThrow(first.id, BOARD_SPACES)).toBe(first);
+  });
+
+  it('盤面に無いIDなら、見つからなかったIDを含む例外を投げる', () => {
+    expect(() => getSpaceByIdOrThrow('no-such-space', BOARD_SPACES)).toThrow(
+      'propertyId: no-such-space',
+    );
+  });
+});
+
+describe('calculateRent / calculateTotalAssets の盤面不整合', () => {
+  it('所有状態が盤面に無いマスを指していれば、calculateRent は例外を投げる', () => {
+    const states: Record<string, PropertyState> = {
+      ghost: { ownerId: 'p1', houses: 0, isMortgaged: false },
+    };
+    expect(() => calculateRent('ghost', states, BOARD_SPACES, [1, 2])).toThrow(
+      'propertyId: ghost',
+    );
+  });
+
+  it('所持物件が盤面に無ければ、calculateTotalAssets は例外を投げる', () => {
+    const player = makePlayer({ properties: ['ghost'] });
+    expect(() => calculateTotalAssets(player, {}, BOARD_SPACES)).toThrow(
+      'propertyId: ghost',
+    );
   });
 });
 
