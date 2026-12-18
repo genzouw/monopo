@@ -20,6 +20,7 @@ concurrency:
 jobs:
   check-conflicts:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       # コンフリクト通知コメントの作成・更新・削除用
