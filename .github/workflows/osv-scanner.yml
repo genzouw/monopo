@@ -22,6 +22,7 @@ jobs:
   osv-scanner:
     name: Scan OSS dependencies
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       # OSV スキャン結果を GitHub Security タブへアップロードするために必要

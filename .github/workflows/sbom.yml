@@ -19,6 +19,7 @@ jobs:
   generate-sbom:
     name: Generate SBOM and push to Dependency Graph
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       # contents: write includes read
       contents: write # required to upload to Dependency Graph

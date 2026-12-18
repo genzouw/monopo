@@ -15,6 +15,7 @@ jobs:
   audit-permissions:
     name: Audit Workflow Permissions
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,4 +64,25 @@ jobs:
             false
           else
             echo "✅ No workflows use the 'pull_request_target' trigger."
+          fi
+
+      - name: Audit job timeout-minutes
+        run: |
+          echo "🔍 Scanning workflows for jobs without timeout-minutes..."
+
+          MISSING=""
+          for f in .github/workflows/*.yml .github/workflows/*.yaml; do
+            [ -e "$f" ] || continue
+            # reusable workflow を呼ぶジョブ（uses）は timeout-minutes を書けないため対象外にする
+            jobs=$(yq '.jobs | to_entries | .[] | select(.value.uses == null and .value."timeout-minutes" == null) | .key' "$f")
+            for j in $jobs; do
+              MISSING="${MISSING}${f}: ${j}"$'\n'
+            done
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::error::❌ The following jobs do not set timeout-minutes:"
+            printf '%s' "$MISSING"
+            false
+          else
+            echo "✅ All jobs set timeout-minutes."
           fi
