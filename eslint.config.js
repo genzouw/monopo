@@ -37,6 +37,12 @@ export default defineConfig([
       },
     },
     rules: {
+      // 比較関数なしの sort / toSorted は要素を文字列として比べ、数値配列で [1, 10, 2] のような順になるため禁止する。
+      // どの共有設定にも含まれないため個別に有効にする
+      '@typescript-eslint/require-array-sort-compare': [
+        'error',
+        { ignoreStringArrays: true },
+      ],
       // 盤面の金額は「$1,500」のように JSX テキストへ $ を直接書いて表示しており、テンプレートリテラルの書き損じではないため無効にする
       '@eslint-react/jsx-no-leaked-dollar': 'off',
       // eslint-plugin-react-hooks（React 公式）と同じ内容を検査するルールは、二重報告を避けるため ESLint React 側を無効にする
