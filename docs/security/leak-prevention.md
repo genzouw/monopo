@@ -53,8 +53,8 @@
 - **TruffleHog ワークフロー (`.github/workflows/trufflehog.yml`)**:
   - `gitleaks` を補完する形で、実際に外部プロバイダ API に対して有効性を検証できたシークレット（有効性検証済み）のみを検知する（`--only-verified`）。誤検知を減らしつつ、漏洩したキーが現在も利用可能かどうかの重大なリスクを即座にブロックする。
 - **Trivy ワークフロー (`.github/workflows/trivy.yml`)**:
-  - パッケージの脆弱性や IaC の設定ミスに加え、シークレットのスキャン (`secret` スキャナ) も実施し、多角的に検知する。設定ミスやシークレットが検知された場合は CI をブロック（`--exit-code 1`）するが、パッケージの脆弱性検知時は開発の利便性を考慮しブロックしない（`--exit-code 0`）。
-  - **対象範囲の拡張**: すべての重要度（`UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL`）のシークレットおよび設定ミスをスキャン対象とし、軽微な情報漏洩リスクも見逃さないように厳格に運用している。
+  - `trivy fs` でパッケージの脆弱性、IaC の設定ミス (`misconfig`)、シークレット (`secret`) をスキャンし、結果を Security タブの Code scanning alerts に報告する。指摘があってもジョブは成功するため、本ワークフローはマージをブロックしない。呼び出している reusable workflow (`genzouw/ci-workflows`) の入力 `fail_on_misconfig`・`fail_on_secret` が、既定の `false` のままだからである。設定ミスとシークレットの指摘は、CI の警告にも表示する。スキャンの実行自体が失敗した場合は、ジョブが失敗する。
+  - **対象の重要度**: 脆弱性・設定ミス・シークレットのいずれも `CRITICAL` と `HIGH` だけを対象にする。脆弱性は、修正版が公開されているものだけを報告する (`--ignore-unfixed`)。
 - **Bearer ワークフロー (`.github/workflows/bearer.yml`)**:
   - 静的解析を用いてコード内の PII (メールアドレス等の個人情報) やデータセキュリティリスクを継続的に検査し、検知結果を SARIF として Code scanning に報告する。
 - **CodeQL ワークフロー (`.github/workflows/codeql.yml`)**:
@@ -69,7 +69,7 @@
 過去の履歴を含めて、見逃しがないかを継続的に監視します。
 
 - **週次スケジュールスキャン**:
-  - `gitleaks.yml`、`trufflehog.yml`、および `trivy.yml` には定期実行トリガー（毎週月曜日）が設定されており、Gitコミット履歴全体のスキャンおよび最新の脆弱性情報の取得を自動で行う。TruffleHog は定期監査においても有効なシークレットを継続的に監視する。
+  - `gitleaks.yml`、`trufflehog.yml`、および `trivy.yml` には定期実行トリガー（毎週月曜日）が設定されている。`gitleaks` と TruffleHog は Git コミット履歴全体を走査する。Trivy はチェックアウトしたファイルだけを走査し、最新の脆弱性情報と照合する。TruffleHog は定期監査においても有効なシークレットを継続的に監視する。
 - **サプライチェーン・セキュリティ監視 (SBOM生成)**:
   - `sbom.yml` には定期実行トリガー（毎週月曜日）が設定されており、リポジトリ全体のソフトウェア部品表 (SBOM) を自動生成し、GitHub Dependency Graph にアップロードする。これにより、依存関係に起因する脆弱性やサプライチェーンリスクを可視化して管理する。
 - **ライセンスコンプライアンス監視**:
