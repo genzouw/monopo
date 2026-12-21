@@ -397,3 +397,52 @@ function updateCurrentPlayerState(
     ),
   };
 }
+
+describe('手放した株の銀行への返却', () => {
+  /** 手番のプレイヤーが茶色の株を持ち、所持金がマイナスの状態を作る */
+  function indebtedHolder(loan: boolean): GameState {
+    const started = gameReducer(createInitialGameState(), {
+      type: 'START_GAME',
+      playerNames: ['P1', 'P2', 'P3'],
+      playerTokens: ['🚗', '🎩', '👞'],
+      features: { stocks: true, loan },
+    });
+    const state = updateCurrentPlayerState(started, {
+      money: -100000,
+      stocks: { brown: 4 },
+    });
+    const brown = state.stockMarket!.brown!;
+    return {
+      ...state,
+      stockMarket: {
+        ...state.stockMarket,
+        brown: { ...brown, bankShares: brown.totalShares - 4 },
+      },
+    };
+  }
+
+  it.each([
+    ['自動換金したあとに破産する', true],
+    ['換金せずに破産する', false],
+  ])('%sとき、株は一度だけ銀行に戻る', (_, loan) => {
+    const state = indebtedHolder(loan);
+
+    const next = gameReducer(state, { type: 'OPEN_STOCK_DIALOG' });
+
+    const brown = next.stockMarket!.brown!;
+    expect(next.players[0]!.isBankrupt).toBe(true);
+    expect(next.players[0]!.stocks?.brown ?? 0).toBe(0);
+    expect(brown.bankShares).toBe(brown.totalShares);
+    expect(brown.pricePerShare).toBe(state.stockMarket!.brown!.pricePerShare);
+  });
+
+  it('自動換金で借金を返せたときも、株は銀行に戻る', () => {
+    const state = updateCurrentPlayerState(indebtedHolder(true), { money: -1 });
+
+    const next = gameReducer(state, { type: 'OPEN_STOCK_DIALOG' });
+
+    const brown = next.stockMarket!.brown!;
+    expect(next.players[0]!.isBankrupt).toBe(false);
+    expect(brown.bankShares).toBe(brown.totalShares);
+  });
+});
