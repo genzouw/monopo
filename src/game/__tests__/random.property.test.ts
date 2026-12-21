@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { getSecureRandomInt, mulberry32 } from '../random';
 
@@ -28,8 +28,8 @@ afterEach(() => {
 });
 
 describe('getSecureRandomInt の性質', () => {
-  it('任意の min <= max に対して結果が [min, max] に収まる整数になる', () => {
-    fc.assert(
+  it('任意の min <= max に対して結果が [min, max] に収まる整数になる', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -1_000_000, max: 1_000_000 }),
         fc.integer({ min: 0, max: 1_000_000 }),
@@ -50,8 +50,8 @@ describe('getSecureRandomInt の性質', () => {
     );
   });
 
-  it('min === max のときは常に min を返す', () => {
-    fc.assert(
+  it('min === max のときは常に min を返す', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -1_000_000, max: 1_000_000 }),
         fc.integer({ min: 0, max: MAX_UINT32 }),
@@ -66,8 +66,8 @@ describe('getSecureRandomInt の性質', () => {
 });
 
 describe('mulberry32 の性質', () => {
-  it('同じシードなら同じ数列を返す', () => {
-    fc.assert(
+  it('同じシードなら同じ数列を返す', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: MAX_UINT32 }),
         fc.integer({ min: 1, max: 50 }),
@@ -82,8 +82,8 @@ describe('mulberry32 の性質', () => {
     );
   });
 
-  it('すべての値が [0, 1) に収まる', () => {
-    fc.assert(
+  it('すべての値が [0, 1) に収まる', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: MAX_UINT32 }),
         fc.integer({ min: 1, max: 50 }),

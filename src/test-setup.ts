@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { readPositiveInt, readSeed } from './test-env';
 
