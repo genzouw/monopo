@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import * as randomModule from '../random';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { GameAction } from '../actions';
@@ -114,8 +114,8 @@ afterEach(() => {
 });
 
 describe('gameReducer の不変条件', () => {
-  it('START_GAME 後にアクション列をランダムに適用しても例外を投げず、不変条件を保つ', () => {
-    fc.assert(
+  it('START_GAME 後にアクション列をランダムに適用しても例外を投げず、不変条件を保つ', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 0xffffffff }),
         fc.integer({ min: MIN_PLAYERS, max: MAX_PLAYERS }),

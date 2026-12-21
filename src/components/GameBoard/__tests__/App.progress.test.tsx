@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   act,
   cleanup,
@@ -106,8 +106,8 @@ describe.skipIf(import.meta.env.STRYKER_MUTATOR_WORKER !== undefined)(
   () => {
     it(
       'どの操作列のあとも、ゲームを進める操作ができる',
-      () => {
-        fc.assert(
+      async () => {
+        await fc.assert(
           fc.property(
             fc.integer({ min: 0, max: 0xffffffff }),
             fc.integer({ min: MIN_PLAYERS, max: MAX_PLAYERS }),
