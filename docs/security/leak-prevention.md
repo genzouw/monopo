@@ -53,7 +53,10 @@
 - **TruffleHog ワークフロー (`.github/workflows/trufflehog.yml`)**:
   - `gitleaks` を補完する形で、実際に外部プロバイダ API に対して有効性を検証できたシークレット（有効性検証済み）のみを検知する（`--only-verified`）。誤検知を減らしつつ、漏洩したキーが現在も利用可能かどうかの重大なリスクを即座にブロックする。
 - **Trivy ワークフロー (`.github/workflows/trivy.yml`)**:
-  - `trivy fs` でパッケージの脆弱性、IaC の設定ミス (`misconfig`)、シークレット (`secret`) をスキャンし、結果を Security タブの Code scanning alerts に報告する。指摘があってもジョブは成功するため、本ワークフローはマージをブロックしない。呼び出している reusable workflow (`genzouw/ci-workflows`) の入力 `fail_on_misconfig`・`fail_on_secret` が、既定の `false` のままだからである。設定ミスとシークレットの指摘は、CI の警告にも表示する。スキャンの実行自体が失敗した場合は、ジョブが失敗する。
+  - `trivy fs` でパッケージの脆弱性、IaC の設定ミス (`misconfig`)、シークレット (`secret`) をスキャンし、結果を Security タブの Code scanning alerts に報告する。指摘があってもジョブは成功する。脆弱性のスキャンは `--exit-code 0` で実行し、設定ミスとシークレットは、呼び出している reusable workflow (`genzouw/ci-workflows`) の入力 `fail_on_misconfig`・`fail_on_secret` が既定の `false` のままだからである。設定ミスとシークレットの指摘は、CI の警告にも表示する。
+  - **マージできなくなる場合**: 次の場合は、本ワークフローが原因でマージできない。
+    - スキャンの実行自体が失敗し、ジョブが失敗した場合。このジョブは `main` の必須チェックである。
+    - PR の差分の行に新しいアラートが出て、その会話が未解決の場合。Code scanning がレビューコメントを付け、`main` は会話の解決を必須にしている。
   - **対象の重要度**: 脆弱性・設定ミス・シークレットのいずれも `CRITICAL` と `HIGH` だけを対象にする。脆弱性は、修正版が公開されているものだけを報告する (`--ignore-unfixed`)。
 - **Bearer ワークフロー (`.github/workflows/bearer.yml`)**:
   - 静的解析を用いてコード内の PII (メールアドレス等の個人情報) やデータセキュリティリスクを継続的に検査し、検知結果を SARIF として Code scanning に報告する。
