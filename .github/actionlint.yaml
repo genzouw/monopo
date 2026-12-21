@@ -41,11 +41,12 @@
 #   分岐 A: `$/` エラーが出ない = 上流が対応した
 #     A-1. 本ファイルの `paths` と `$/` に関するコメントを削除する。
 #          `self-hosted-runner` も不要になっていればファイルごと削除する
-#     A-2. `genzouw/ci-workflows` の `.github/workflows/actionlint.yml` の `VERSION` を
-#          新版へ更新してマージし、タグを切る（CI 側は monopo の Renovate では上がらない）
+#     A-2. `genzouw/ci-workflows` の `.github/workflows/actionlint.yml` の
+#          `ACTIONLINT_VERSION` が新版になったタグがあることを確認する。この値は
+#          ci-workflows 側の Renovate が更新する（monopo の Renovate では上がらない）
 #     A-3. monopo の `.github/workflows/actionlint.yml` の
 #          `uses: genzouw/ci-workflows/...@<SHA>` を A-2 の SHA へ更新する。
-#          ci-workflows 側の `VERSION` を上げただけでは、monopo の CI は
+#          ci-workflows 側の `ACTIONLINT_VERSION` が上がっただけでは、monopo の CI は
 #          ピン留めした旧 SHA のワークフロー（旧 actionlint）を実行し続ける。
 #     A-4. CI（pre-commit / actionlint）と pre-commit の双方が通ることを確認して
 #          マージし、Issue #601 をクローズする
