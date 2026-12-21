@@ -1,0 +1,229 @@
+import * as fc from 'fast-check';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { GameAction } from '../actions';
+import * as randomModule from '../random';
+import { createInitialGameState, gameReducer } from '../reducer';
+import type { ColorGroup, GameState } from '../types';
+import { MAX_PLAYERS, MIN_PLAYERS, TOKENS } from '../types';
+
+/** 1 手の選び方。pick で操作を、target で物件・相手・銘柄を、amount で金額を決める */
+type Step = { pick: number; target: number; amount: number };
+
+/** 手番の間に画面から行える、手番を進めない操作 */
+function sideActions(state: GameState, step: Step): GameAction[] {
+  const player = state.players[state.currentPlayerIndex]!;
+  const others = state.players.filter((p) => p !== player && !p.isBankrupt);
+  const target = others[step.target % others.length]!;
+  const propertyId = player.properties[step.target % player.properties.length];
+  return [
+    { type: 'OPEN_STOCK_DIALOG' },
+    { type: 'OPEN_BUILD_DIALOG' },
+    { type: 'OPEN_SELL_DIALOG' },
+    { type: 'OPEN_TRADE_DIALOG', targetPlayerId: target.id },
+    {
+      type: 'TAKE_LOAN',
+      playerId: player.id,
+      amount: step.amount,
+      loanType: 'fixed',
+    },
+    { type: 'REPAY_LOAN', playerId: player.id, amount: step.amount },
+    ...(propertyId === undefined
+      ? []
+      : [
+          { type: 'BUY_INSURANCE', propertyId } as const,
+          { type: 'CANCEL_INSURANCE', propertyId } as const,
+        ]),
+  ];
+}
+
+/** いまのフェーズで画面から送られるアクションの候補（GameBoard.tsx の表示条件をもとにする） */
+function availableActions(state: GameState, step: Step): GameAction[] {
+  const player = state.players[state.currentPlayerIndex]!;
+  const propertyId = player.properties[step.target % player.properties.length];
+  switch (state.turnPhase) {
+    case 'roll':
+      return player.inJail
+        ? [
+            { type: 'PAY_JAIL_FINE' },
+            { type: 'ROLL_FOR_JAIL' },
+            { type: 'USE_JAIL_CARD' },
+          ]
+        : [{ type: 'ROLL_DICE' }, ...sideActions(state, step)];
+    case 'moving':
+      return [{ type: 'FINISH_MOVING' }];
+    case 'action': {
+      if (state.currentCard) return [{ type: 'DISMISS_CARD' }];
+      const space = state.board[player.position]!;
+      if (space.type === 'tax') return [{ type: 'PAY_TAX' }];
+      if (space.type === 'chance' || space.type === 'communityChest')
+        return [{ type: 'DRAW_CARD' }];
+      return [
+        // 所持金が足りないとき、画面の購入ボタンは押せない
+        ...(player.money >= (space.price ?? 0)
+          ? [{ type: 'BUY_PROPERTY' } as const]
+          : []),
+        { type: 'DECLINE_PURCHASE' },
+      ];
+    }
+    case 'auction': {
+      const auction = state.auction!;
+      const bid = auction.currentBid + step.amount;
+      const bidder = state.players[auction.activePlayerIndex]!;
+      return [
+        { type: 'PASS_AUCTION' },
+        ...(bid <= bidder.money
+          ? [{ type: 'PLACE_BID', amount: bid } as const]
+          : []),
+      ];
+    }
+    case 'stock': {
+      const colors = Object.keys(state.stockMarket ?? {}) as ColorGroup[];
+      const color = colors[step.target % colors.length]!;
+      return [
+        { type: 'BUY_STOCK', color, shares: 1 },
+        { type: 'SELL_STOCK', color, shares: 1 },
+        { type: 'CLOSE_STOCK_DIALOG' },
+      ];
+    }
+    case 'build': {
+      const cost = state.board.find((s) => s.id === propertyId)?.houseCost;
+      return [
+        { type: 'CLOSE_BUILD_DIALOG' },
+        ...(propertyId === undefined || player.money < (cost ?? 0)
+          ? []
+          : [{ type: 'BUILD_HOUSE', propertyId } as const]),
+        ...(propertyId === undefined
+          ? []
+          : [{ type: 'SELL_HOUSE', propertyId } as const]),
+      ];
+    }
+    case 'sell':
+    case 'forceSell':
+      return [
+        ...(state.turnPhase === 'sell'
+          ? [{ type: 'CLOSE_SELL_DIALOG' } as const]
+          : []),
+        ...(propertyId === undefined
+          ? []
+          : [
+              { type: 'SELL_HOUSE', propertyId } as const,
+              { type: 'SELL_PROPERTY', propertyId } as const,
+            ]),
+      ];
+    case 'trade': {
+      const partner = state.players.find(
+        (p) => p.id === state.trade!.toPlayerId,
+      )!;
+      return [
+        { type: 'CLOSE_TRADE_DIALOG' },
+        {
+          type: 'PROPOSE_TRADE',
+          offer: {
+            fromPlayerId: player.id,
+            toPlayerId: partner.id,
+            offerProperties: player.properties.slice(0, step.target % 3),
+            offerMoney: step.amount,
+            offerJailCards: 0,
+            requestProperties: partner.properties.slice(0, step.pick % 3),
+            requestMoney: 0,
+            requestJailCards: 0,
+          },
+        },
+      ];
+    }
+    case 'tradeConfirm':
+      return [{ type: 'ACCEPT_TRADE' }, { type: 'REJECT_TRADE' }];
+    case 'forceBuy':
+      return [{ type: 'FORCE_BUY' }, { type: 'DECLINE_FORCE_BUY' }];
+    case 'bankrupt':
+      return [{ type: 'DECLARE_BANKRUPTCY', creditorId: null }];
+    // landed と altAsset には、この操作の範囲では入らない（暗号資産などの拡張は有効にしていない）
+    case 'landed':
+    case 'altAsset':
+    case 'endTurn':
+      return [{ type: 'END_TURN' }, ...sideActions(state, step)];
+  }
+}
+
+/** 物件の持ち主の二重管理が一致し、株の枚数の合計が発行数と一致し、破産者が株を持たないことを確かめる */
+function expectConserved(state: GameState, log: GameAction[]): void {
+  const recent = log.slice(-5);
+  const byPlayer = state.players.flatMap((p) =>
+    p.properties.map((id) => `${id}:${p.id}`),
+  );
+  const byProperty = Object.entries(state.propertyStates).flatMap(([id, s]) =>
+    s.ownerId === null ? [] : [`${id}:${s.ownerId}`],
+  );
+  expect({ recent, owners: byPlayer.sort() }).toEqual({
+    recent,
+    owners: byProperty.sort(),
+  });
+  const bankruptHolders = state.players.filter(
+    (p) => p.isBankrupt && Object.keys(p.stocks ?? {}).length > 0,
+  );
+  expect({ recent, bankruptHolders }).toEqual({ recent, bankruptHolders: [] });
+  for (const market of Object.values(state.stockMarket ?? {})) {
+    const held = state.players.reduce(
+      (sum, p) => sum + (p.stocks?.[market.color] ?? 0),
+      0,
+    );
+    expect({
+      recent,
+      color: market.color,
+      total: market.bankShares + held,
+    }).toEqual({ recent, color: market.color, total: market.totalShares });
+  }
+}
+
+const step = fc.record({
+  // 先頭の候補（手番を進める操作）を選びやすくする
+  pick: fc.oneof(fc.constant(0), fc.nat({ max: 1000 })),
+  target: fc.nat({ max: 1000 }),
+  amount: fc.integer({ min: 1, max: 300 }),
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+// 1 回の操作列が長く、多くのミュータントで走ることになるため、Stryker では対象から外す
+describe.skipIf(import.meta.env.STRYKER_MUTATOR_WORKER !== undefined)(
+  'gameReducer の保存則',
+  () => {
+    it('ランダムな操作列のどの時点でも、物件の持ち主と株の枚数がずれない', async () => {
+      await fc.assert(
+        fc.property(
+          fc.integer({ min: 0, max: 0xffffffff }),
+          fc.integer({ min: MIN_PLAYERS, max: MAX_PLAYERS }),
+          fc.boolean(),
+          fc.array(step, { minLength: 300, maxLength: 600 }),
+          (seed, count, loan, steps) => {
+            const next = randomModule.mulberry32(seed);
+            vi.spyOn(randomModule, 'getSecureRandomInt').mockImplementation(
+              (min, max) => min + Math.floor(next() * (max - min + 1)),
+            );
+            vi.spyOn(randomModule, 'getSecureRandom').mockImplementation(next);
+            let state = gameReducer(createInitialGameState(), {
+              type: 'START_GAME',
+              playerNames: TOKENS.slice(0, count).map((_, i) => `P${i + 1}`),
+              playerTokens: TOKENS.slice(0, count),
+              features: { stocks: true, insurance: true, loan },
+            });
+            const log: GameAction[] = [];
+            for (const s of steps) {
+              if (state.phase !== 'playing') break;
+              const actions = availableActions(state, s);
+              const action = actions[s.pick % actions.length]!;
+              log.push(action);
+              state = gameReducer(state, action);
+              expectConserved(state, log);
+            }
+            vi.restoreAllMocks();
+          },
+        ),
+        // 操作列が長く縮小に時間がかかるため、縮小せずに最初の反例を出す
+        { endOnFailure: true },
+      );
+    }, 90_000);
+  },
+);

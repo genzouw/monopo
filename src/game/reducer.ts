@@ -562,9 +562,19 @@ function passTurnAfterBankruptcy(
   players: Player[],
   bankruptName: string,
 ): GameState {
+  // 破産者の株は銀行へ戻す。持たせたままゲームから外すと、その枚数を誰も買えなくなる
+  const stockMarket = players
+    .filter((p) => p.isBankrupt)
+    .reduce(
+      (market, p) => returnSharesToBank(market, p.stocks),
+      state.stockMarket,
+    );
   const bankrupted: GameState = {
     ...state,
-    players,
+    ...(stockMarket && { stockMarket }),
+    players: players.map((p) =>
+      p.isBankrupt && p.stocks ? { ...p, stocks: {} } : p,
+    ),
     auction: null,
     trade: null,
   };
@@ -603,6 +613,30 @@ function passTurnAfterBankruptcy(
 }
 
 /**
+ * 手放した株を銀行の残り枚数へ戻した市場を返す。株価は変えない。
+ *
+ * @param stockMarket - 現在の株式市場
+ * @param stocks - 手放す保有株
+ * @returns 残り枚数を戻した市場
+ */
+function returnSharesToBank(
+  stockMarket: GameState['stockMarket'],
+  stocks: Player['stocks'],
+): GameState['stockMarket'] {
+  if (!stockMarket || !stocks) return stockMarket;
+  const next = { ...stockMarket };
+  for (const [color, shares] of Object.entries(stocks)) {
+    const market = next[color as ColorGroup];
+    if (market)
+      next[market.color] = {
+        ...market,
+        bankShares: market.bankShares + shares,
+      };
+  }
+  return next;
+}
+
+/**
  * 所持金がマイナスのプレイヤーを検出し:
  * - P3-a 拡張: まず非不動産資産（①暗号資産→②VC→③株式）を自動清算
  * - 物件あり → forceSellフェーズに遷移（強制売りだし）
@@ -626,8 +660,13 @@ function checkNegativeMoney(state: GameState): GameState {
       getPricingEconomyStatus(workingState),
     );
     if (proceeds > 0) {
+      const stockMarket = returnSharesToBank(
+        workingState.stockMarket,
+        player.stocks,
+      );
       workingState = {
         ...workingState,
+        ...(stockMarket && { stockMarket }),
         players: workingState.players.map((p, i) =>
           i === workingState.currentPlayerIndex ? updatedPlayer : p,
         ),
