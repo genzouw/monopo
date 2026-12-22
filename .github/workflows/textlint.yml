@@ -5,8 +5,8 @@ name: textlint
 # PR: ベースとの差分で追加・変更した行に掛かる指摘だけを検査し、1 件でもあれば失敗させる
 #   (scripts/textlint-changed-lines.sh)。main に指摘が残った場合や、依存の更新で指摘が増えた場合にも、
 #   PR が持ち込んだ指摘だけで判定するためである。指摘がある行を編集した場合は、その行の指摘も直す必要がある。
-#   textlint は main の必須チェックではないため、失敗してもマージは止まらない。
-#   TODO(#1036): 必須チェックにするときは、pull_request.paths の絞り込みも同時に外す
+#   必須チェック (context: "textlint") に使うため、pull_request の paths フィルタ禁止。
+#   フィルタで起動しない PR では context が報告されず、Pending のまま止まる。
 # 全体の検査: PR と main への push の両方で全体を検査し、指摘をジョブのサマリーに出す。
 #   main への push では 1 件でも指摘があれば失敗させる。PR では失敗させず、変更行の検査だけで判定する。
 #   PR でも実行するのは、設定や依存だけを変える PR で変更していない行の指摘が何件増えるかを、
@@ -25,15 +25,6 @@ on:
       - '.github/workflows/textlint.yml'
   pull_request:
     branches: [main]
-    paths:
-      - '**/*.md'
-      - '.textlintrc.json'
-      - '.textlintignore'
-      - 'package.json'
-      - 'bun.lock'
-      - 'scripts/textlint-changed-lines.sh'
-      - 'scripts/test-textlint-changed-lines.sh'
-      - '.github/workflows/textlint.yml'
 
 concurrency:
   group: textlint-${{ github.ref }}
