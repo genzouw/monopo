@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SoundProvider } from './sound/SoundContext';
 import App from './App';
+import ErrorBoundary from './components/ErrorBoundary/ErrorBoundary';
 import './index.css';
 
 const rootElement = document.getElementById('root');
@@ -11,8 +12,10 @@ if (rootElement === null) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <SoundProvider>
-      <App />
-    </SoundProvider>
+    <ErrorBoundary>
+      <SoundProvider>
+        <App />
+      </SoundProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );
