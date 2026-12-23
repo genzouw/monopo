@@ -37,6 +37,10 @@ export default class ErrorBoundary extends Component<Props, State> {
           overflowY: 'auto',
           padding: 24,
           textAlign: 'center',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 24,
         }}
       >
         <div role="alert">
