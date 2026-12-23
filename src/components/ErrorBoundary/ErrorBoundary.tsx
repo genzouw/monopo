@@ -29,8 +29,16 @@ export default class ErrorBoundary extends Component<Props, State> {
   override render() {
     const { failure } = this.state;
     if (failure === null) return this.props.children;
+    // index.css が body 側のスクロールを止めているため、main でスクロールさせる
     return (
-      <main style={{ padding: 24, textAlign: 'center' }}>
+      <main
+        style={{
+          height: '100%',
+          overflowY: 'auto',
+          padding: 24,
+          textAlign: 'center',
+        }}
+      >
         <div role="alert">
           <h1>エラーがおきました</h1>
           <p>
