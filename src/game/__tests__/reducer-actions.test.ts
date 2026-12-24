@@ -614,6 +614,65 @@ describe('DRAW_CARD + DISMISS_CARD (applyCardEffect)', () => {
     expect(next.players.map((p) => p.money)).toEqual([1510, 1490, 0, 0]);
   });
 
+  describe('cc9 で手番以外の所持金がマイナスになったとき（4 人）', () => {
+    /** player-1 が $5、player-2 が $0 の状態で、player-0 が cc9 を引いた後の状態を返す */
+    function afterCc9(properties: string[] = []): GameState {
+      let state = startedGame(4);
+      for (const id of properties) {
+        state = withPropertyOwner(state, id, 'player-1');
+      }
+      state = {
+        ...state,
+        players: state.players.map((p) => {
+          if (p.id === 'player-1') return { ...p, money: 5, properties };
+          if (p.id === 'player-2') return { ...p, money: 0 };
+          return p;
+        }),
+      };
+      return applyCard(state, 'cc9');
+    }
+
+    it('引いた人は全額を受け取り、足りない人はマイナスのまま手番が続く', () => {
+      const next = afterCc9();
+      expect(next.players.map((p) => p.money)).toEqual([1530, -5, -10, 1490]);
+      expect(next.players.some((p) => p.isBankrupt)).toBe(false);
+      expect(next.currentPlayerIndex).toBe(0);
+      expect(next.turnPhase).toBe('endTurn');
+    });
+
+    it('物件がなければ、手番が回ったときに破産する', () => {
+      const next = gameReducer(afterCc9(), { type: 'END_TURN' });
+      expect(next.players.map((p) => p.isBankrupt)).toEqual([
+        false,
+        true,
+        true,
+        false,
+      ]);
+      expect(next.currentPlayerIndex).toBe(3);
+      expect(next.turnPhase).toBe('roll');
+    });
+
+    it('物件があれば、手番が回ったときに強制売却になる', () => {
+      const next = gameReducer(afterCc9(['mediterranean']), {
+        type: 'END_TURN',
+      });
+      expect(next.currentPlayerIndex).toBe(1);
+      expect(next.turnPhase).toBe('forceSell');
+      expect(next.players[1]?.isBankrupt).toBe(false);
+    });
+
+    it('手番が回る前にプラスへ戻れば、売却も破産もしない', () => {
+      const recovered = applyCard(afterCc9(['mediterranean']), 'ch15');
+      expect(recovered.players.map((p) => p.money)).toEqual([
+        1380, 45, 40, 1540,
+      ]);
+      const next = gameReducer(recovered, { type: 'END_TURN' });
+      expect(next.currentPlayerIndex).toBe(1);
+      expect(next.turnPhase).toBe('roll');
+      expect(next.players.some((p) => p.isBankrupt)).toBe(false);
+    });
+  });
+
   it('ch15（みんなに$50ずつ）は破産者に配らず、配る総額は破産していない他のプレイヤーの人数分になる', () => {
     const state = withBankruptPlayers(startedGame(4), [2, 3]);
     const next = applyCard(state, 'ch15');
