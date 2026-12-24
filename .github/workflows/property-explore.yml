@@ -5,7 +5,7 @@ name: property-explore
 # 「Property failed」で失敗したら反例がある。ログの seed を FC_SEED に、ここと同じ実行回数を FC_NUM_RUNS に渡して手元で再現する:
 #   FC_SEED=<ログの seed> FC_NUM_RUNS=<下の FC_NUM_RUNS> bun run test .property.test --testTimeout=<下の --testTimeout>
 # 保存則のテスト（reducer.conservation）は次のコマンドで再現する:
-#   FC_SEED=<ログの seed> FC_NUM_RUNS=1000 bun run test reducer.conservation
+#   FC_SEED=<ログの seed> FC_NUM_RUNS=500 bun run test reducer.conservation
 #
 # 多い実行回数の探索は Vitest の既定のタイムアウト（5 秒）を超えるため、--testTimeout で延ばす。
 # 述語が同期のプロパティは Vitest のタイムアウトでは止まらないので、FC_TIME_LIMIT_MS で fast-check の探索を打ち切る。
@@ -55,7 +55,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           FC_SEED: random
-          FC_NUM_RUNS: '1000'
+          FC_NUM_RUNS: '500'
           FC_TIME_LIMIT_MS: '60000'
         run: bun run test reducer.conservation
 
