@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameAction } from '../actions';
 import * as randomModule from '../random';
 import { createInitialGameState, gameReducer } from '../reducer';
+import { loadGame, saveGame } from '../storage';
 import type { ColorGroup, GameState } from '../types';
 import { MAX_PLAYERS, MIN_PLAYERS, TOKENS } from '../types';
 
@@ -17,6 +18,9 @@ function sideActions(state: GameState, step: Step): GameAction[] {
   const propertyId = player.properties[step.target % player.properties.length];
   return [
     { type: 'OPEN_STOCK_DIALOG' },
+    { type: 'OPEN_ALT_ASSET_DIALOG' },
+    // 今は画面に寄付の操作は無いが、pendingDonation の保存と復元を確かめるために含める
+    { type: 'DONATE', playerId: player.id, amount: step.amount },
     { type: 'OPEN_BUILD_DIALOG' },
     { type: 'OPEN_SELL_DIALOG' },
     { type: 'OPEN_TRADE_DIALOG', targetPlayerId: target.id },
@@ -85,6 +89,15 @@ function availableActions(state: GameState, step: Step): GameAction[] {
         { type: 'CLOSE_STOCK_DIALOG' },
       ];
     }
+    case 'altAsset':
+      return [
+        { type: 'CLOSE_ALT_ASSET_DIALOG' },
+        { type: 'BUY_CRYPTO', amount: step.amount },
+        { type: 'SELL_CRYPTO' },
+        { type: 'INVEST_VC', amount: step.amount },
+        { type: 'BUY_ESG', amount: step.amount },
+        { type: 'SELL_ESG', index: 0 },
+      ];
     case 'build': {
       const cost = state.board.find((s) => s.id === propertyId)?.houseCost;
       return [
@@ -137,9 +150,8 @@ function availableActions(state: GameState, step: Step): GameAction[] {
       return [{ type: 'FORCE_BUY' }, { type: 'DECLINE_FORCE_BUY' }];
     case 'bankrupt':
       return [{ type: 'DECLARE_BANKRUPTCY', creditorId: null }];
-    // landed と altAsset には、この操作の範囲では入らない（暗号資産などの拡張は有効にしていない）
+    // landed には、この操作の範囲では入らない
     case 'landed':
-    case 'altAsset':
     case 'endTurn':
       return [{ type: 'END_TURN' }, ...sideActions(state, step)];
   }
@@ -175,6 +187,20 @@ function expectConserved(state: GameState, log: GameAction[]): void {
   }
 }
 
+/** 保存して読み戻しても、復元できて値が変わらないことを確かめる */
+function expectRestorable(state: GameState, log: GameAction[]): void {
+  if (state.phase !== 'playing') return;
+  const recent = log.slice(-5);
+  localStorage.clear();
+  saveGame(state);
+  // JSON は -0 を 0 に変え undefined の項目を落とすが、ゲームには影響しないため、期待値も JSON を通して比べる
+  const expected: unknown = JSON.parse(JSON.stringify(state));
+  expect({ recent, restored: loadGame() }).toEqual({
+    recent,
+    restored: expected,
+  });
+}
+
 const step = fc.record({
   // 先頭の候補（手番を進める操作）を選びやすくする
   pick: fc.oneof(fc.constant(0), fc.nat({ max: 1000 })),
@@ -190,14 +216,15 @@ afterEach(() => {
 describe.skipIf(import.meta.env.STRYKER_MUTATOR_WORKER !== undefined)(
   'gameReducer の保存則',
   () => {
-    it('ランダムな操作列のどの時点でも、物件の持ち主と株の枚数がずれない', async () => {
+    it('ランダムな操作列のどの時点でも、物件の持ち主と株の枚数がずれず、保存と復元もできる', async () => {
       await fc.assert(
         fc.property(
           fc.integer({ min: 0, max: 0xffffffff }),
           fc.integer({ min: MIN_PLAYERS, max: MAX_PLAYERS }),
           fc.boolean(),
+          fc.boolean(),
           fc.array(step, { minLength: 300, maxLength: 600 }),
-          (seed, count, loan, steps) => {
+          (seed, count, loan, extensions, steps) => {
             const next = randomModule.mulberry32(seed);
             vi.spyOn(randomModule, 'getSecureRandomInt').mockImplementation(
               (min, max) => min + Math.floor(next() * (max - min + 1)),
@@ -207,7 +234,16 @@ describe.skipIf(import.meta.env.STRYKER_MUTATOR_WORKER !== undefined)(
               type: 'START_GAME',
               playerNames: TOKENS.slice(0, count).map((_, i) => `P${i + 1}`),
               playerTokens: TOKENS.slice(0, count),
-              features: { stocks: true, insurance: true, loan },
+              features: {
+                stocks: true,
+                insurance: true,
+                loan,
+                altAssets: extensions,
+                macroEconomy: extensions,
+                creditScore: extensions,
+                progressiveTax: extensions,
+                behavioralBias: extensions,
+              },
             });
             const log: GameAction[] = [];
             for (const s of steps) {
@@ -217,6 +253,8 @@ describe.skipIf(import.meta.env.STRYKER_MUTATOR_WORKER !== undefined)(
               log.push(action);
               state = gameReducer(state, action);
               expectConserved(state, log);
+              // 保存と復元は 1 手ごとに行うと遅いため、一部の手だけで確かめる
+              if (s.target % 50 === 0) expectRestorable(state, log);
             }
             vi.restoreAllMocks();
           },
