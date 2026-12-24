@@ -19,6 +19,7 @@ function sideActions(state: GameState, step: Step): GameAction[] {
   return [
     { type: 'OPEN_STOCK_DIALOG' },
     { type: 'OPEN_ALT_ASSET_DIALOG' },
+    // 今は画面に寄付の操作は無いが、pendingDonation の保存と復元を確かめるために含める
     { type: 'DONATE', playerId: player.id, amount: step.amount },
     { type: 'OPEN_BUILD_DIALOG' },
     { type: 'OPEN_SELL_DIALOG' },
