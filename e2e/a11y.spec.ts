@@ -4,6 +4,8 @@ import { test, expect, type Page } from '@playwright/test';
 
 // 検査対象は WCAG 2.1 の A / AA 相当のルールに限る
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+// PlayerPanel のプレイヤーの表示。CSS Modules が付けるハッシュを避けて、元のクラス名の部分で照合する
+const PLAYER_CHIP = 'button[class*="_playerChip_"]';
 
 /** 表示中の画面を axe-core で検査し、WCAG 違反がないことを確かめる。 */
 async function expectNoWcagViolations(page: Page): Promise<void> {
@@ -15,18 +17,19 @@ async function expectNoWcagViolations(page: Page): Promise<void> {
 
   // プレイヤーの表示（PlayerPanel）は、見えている「$1,500」と aria-label の「1,500ドル」が
   // 一致しない。読み上げの文言を決めるまで、この要素のこのルールだけを除く (#1090)
-  const violations = results.violations
-    .map((v) => ({
-      ...v,
-      nodes: v.nodes.filter(
-        (n) =>
-          !(
-            v.id === 'label-content-name-mismatch' &&
-            /aria-label="[^"]* 所持金 /.test(n.html)
-          ),
-      ),
-    }))
-    .filter((v) => v.nodes.length > 0);
+  const violations: typeof results.violations = [];
+  for (const v of results.violations) {
+    const nodes: typeof v.nodes = [];
+    for (const n of v.nodes) {
+      const excluded =
+        v.id === 'label-content-name-mismatch' &&
+        (await page
+          .locator(String(n.target[0]))
+          .evaluate((el, s) => el.matches(s), PLAYER_CHIP));
+      if (!excluded) nodes.push(n);
+    }
+    if (nodes.length > 0) violations.push({ ...v, nodes });
+  }
 
   // 失敗時は違反ルール ID と件数を一覧で示し、詳細はメッセージに JSON で出す
   expect(
