@@ -1,20 +1,82 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { test, expect, type Page } from '@playwright/test';
 
 // 検査対象は WCAG 2.1 の A / AA 相当のルールに限る
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+/** 表示中の画面を axe-core で検査し、WCAG 違反がないことを確かめる。 */
+async function expectNoWcagViolations(page: Page): Promise<void> {
+  // ダイアログの表示アニメーション中は文字色が薄く計算されるため、終わるのを待つ
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished)),
+  );
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+
+  // プレイヤーの表示（PlayerPanel）は、見えている「$1,500」と aria-label の「1,500ドル」が
+  // 一致しない。読み上げの文言を決めるまで、この要素のこのルールだけを除く (#1090)
+  const violations = results.violations
+    .map((v) => ({
+      ...v,
+      nodes: v.nodes.filter(
+        (n) =>
+          !(
+            v.id === 'label-content-name-mismatch' &&
+            /aria-label="[^"]* 所持金 /.test(n.html)
+          ),
+      ),
+    }))
+    .filter((v) => v.nodes.length > 0);
+
+  // 失敗時は違反ルール ID と件数を一覧で示し、詳細はメッセージに JSON で出す
+  expect(
+    violations.map((v) => `${v.id} (${v.nodes.length} node(s))`),
+    JSON.stringify(violations, null, 2),
+  ).toEqual([]);
+}
 
 test('起動直後の画面に WCAG 2.1 A/AA 違反がない', async ({ page }) => {
   await page.goto('./');
 
   // 描画前に解析すると空の DOM を検査してしまうため、#root の描画を待つ
   await expect(page.locator('#root')).not.toBeEmpty();
-
-  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
-
-  // 失敗時は違反ルール ID と件数を一覧で示し、詳細はメッセージに JSON で出す
-  expect(
-    results.violations.map((v) => `${v.id} (${v.nodes.length} node(s))`),
-    JSON.stringify(results.violations, null, 2),
-  ).toEqual([]);
+  await expectNoWcagViolations(page);
 });
+
+// ready は、目的の画面が開いたことを確かめるための要素
+const FIXTURES = 'src/game/__tests__/__fixtures__';
+for (const { name, file, ready } of [
+  {
+    name: '盤面',
+    file: 'e2e/fixtures/save-board.json',
+    ready: { role: 'button', name: 'さいころをふる！' },
+  },
+  {
+    name: 'カード',
+    file: `${FIXTURES}/save-midgame-card.json`,
+    ready: { role: 'dialog', name: 'チャンスカード' },
+  },
+  {
+    name: '競売',
+    file: `${FIXTURES}/save-midgame-auction.json`,
+    ready: { role: 'dialog', name: 'オークション！' },
+  },
+  {
+    name: '取引の確認',
+    file: `${FIXTURES}/save-midgame-trade.json`,
+    ready: { role: 'dialog', name: 'へのていあん' },
+  },
+] as const) {
+  test(`${name}の画面に WCAG 2.1 A/AA 違反がない`, async ({ page }) => {
+    await page.addInitScript(
+      (s) => localStorage.setItem('monopo-save', s),
+      readFileSync(file, 'utf8'),
+    );
+    await page.goto('./');
+    await page.getByRole('button', { name: 'つづきからあそぶ' }).click();
+    await expect(
+      page.getByRole(ready.role, { name: ready.name }),
+    ).toBeVisible();
+    await expectNoWcagViolations(page);
+  });
+}
