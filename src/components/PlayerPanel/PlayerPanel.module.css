@@ -41,7 +41,7 @@
   border: 2px solid var(--color-primary);
 }
 .playerChipBankrupt {
-  opacity: 0.4;
+  opacity: 0.7;
   text-decoration: line-through;
 }
 .jailBadge {

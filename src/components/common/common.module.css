@@ -43,7 +43,7 @@
 }
 .secondary {
   background: var(--color-secondary);
-  color: var(--color-white);
+  color: var(--color-on-primary);
   box-shadow: 0 3px 0 #3aafa3;
 }
 .danger {
