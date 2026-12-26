@@ -176,7 +176,8 @@ describe('economy.ts 純粋関数', () => {
     it('正常時は cost を返す', () => {
       const state = startGame({ stocks: true });
       const result = validateStockBuy(state, 'player-0', 'brown', 3);
-      expect(result).toEqual({ ok: true, cost: 300 });
+      // 1 枚ごとに $5 ずつ上がる: 100 + 105 + 110
+      expect(result).toEqual({ ok: true, cost: 315 });
     });
 
     it('整数でない shares は INVALID_SHARES', () => {
@@ -251,7 +252,7 @@ describe('economy.ts 純粋関数', () => {
       });
     });
 
-    it('保有株があれば株価 × 株数の proceeds を返す', () => {
+    it('保有株があれば 1 枚ずつ下がる株価の合計を proceeds として返す', () => {
       const base = startGame({ stocks: true });
       const state = {
         ...base,
@@ -261,7 +262,26 @@ describe('economy.ts 純粋関数', () => {
       };
       expect(validateStockSell(state, 'player-0', 'brown', 3)).toEqual({
         ok: true,
-        proceeds: 300,
+        // 1 枚売るごとに $5 下がった価格: 95 + 90 + 85
+        proceeds: 270,
+      });
+    });
+
+    it('売値の計算は株価の下限を下回らない', () => {
+      const base = startGame({ stocks: true });
+      const state = {
+        ...base,
+        players: base.players.map((p) =>
+          p.id === 'player-0' ? { ...p, stocks: { brown: 3 } } : p,
+        ),
+        stockMarket: {
+          ...base.stockMarket,
+          brown: { ...base.stockMarket!.brown!, pricePerShare: 15 },
+        },
+      };
+      expect(validateStockSell(state, 'player-0', 'brown', 3)).toEqual({
+        ok: true,
+        proceeds: STOCK_MIN_PRICE * 3,
       });
     });
 
@@ -359,7 +379,8 @@ describe('reducer P1 拡張', () => {
         shares: 2,
       });
       const buyer = itemAt(next.players, 0);
-      expect(buyer.money).toBe(1500 - STOCK_INITIAL_PRICE * 2);
+      // 100 + 105
+      expect(buyer.money).toBe(1295);
       expect(buyer.stocks?.brown).toBe(2);
       expect(next.stockMarket?.brown?.bankShares).toBe(STOCK_TOTAL_SHARES - 2);
       // 株価は 2 * PRICE_DELTA_PER_SHARE 上昇
@@ -393,11 +414,8 @@ describe('reducer P1 拡張', () => {
         shares: 3,
       });
       expect(itemAt(state.players, 0).stocks?.brown).toBeUndefined();
-      expect(state.players[0]?.money).toBe(
-        // 買い: 3 * 100 払い、株価 +15 上昇
-        // 売り: 3 * 115 受取り（115 = 100 + 3*5）
-        1500 - 3 * 100 + 3 * (STOCK_INITIAL_PRICE + 3 * PRICE_DELTA_PER_SHARE),
-      );
+      // 買い: 100 + 105 + 110 を払い、売り: 110 + 105 + 100 を受け取る
+      expect(state.players[0]?.money).toBe(1500);
       expect(state.stockMarket?.brown?.bankShares).toBe(STOCK_TOTAL_SHARES);
       // 株価は買いで +15、売りで -15 戻って初期値
       expect(state.stockMarket?.brown?.pricePerShare).toBe(STOCK_INITIAL_PRICE);

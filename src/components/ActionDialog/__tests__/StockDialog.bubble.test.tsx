@@ -47,20 +47,20 @@ function renderDialog(
 }
 
 describe('StockDialog のバブル表示', () => {
-  it('バブルなしでは従来どおり「かかく」を 1 つだけ表示する', () => {
+  it('バブルなしでも、買い価格と売り価格を分けて表示する', () => {
     renderDialog();
-    expect(screen.getByText(/かかく: \$100/)).toBeTruthy();
+    expect(screen.getByText(/かうとき: \$100 \/ うるとき: \$95/)).toBeTruthy();
     expect(screen.queryByText(/バブルちゅう/)).toBeNull();
   });
 
   it('バブル中は、買い価格（乗数あり）と売り価格（乗数なし）を分けて表示する', () => {
     renderDialog(['brown'], { brown: 140 });
-    expect(screen.getByText(/かうとき: \$140 \/ うるとき: \$100/)).toBeTruthy();
+    expect(screen.getByText(/かうとき: \$140 \/ うるとき: \$95/)).toBeTruthy();
     expect(screen.getByText(/バブルちゅう/)).toBeTruthy();
   });
 
   it('買い価格は呼び出し側から渡された値をそのまま表示する（ダイアログ側で再計算しない）', () => {
     renderDialog(['brown'], { brown: 56 });
-    expect(screen.getByText(/かうとき: \$56 \/ うるとき: \$100/)).toBeTruthy();
+    expect(screen.getByText(/かうとき: \$56 \/ うるとき: \$95/)).toBeTruthy();
   });
 });
