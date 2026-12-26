@@ -31,7 +31,7 @@ repos:
         stages: [commit]
 
   - repo: https://github.com/trufflesecurity/trufflehog
-    rev: v3.100.2
+    rev: v3.101.0
     hooks:
       - id: trufflehog
         stages: [commit]
