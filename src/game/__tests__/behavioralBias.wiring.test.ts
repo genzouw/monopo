@@ -7,6 +7,7 @@ import {
   validateStockBuy,
   validateStockSell,
   STOCK_INITIAL_PRICE,
+  PRICE_DELTA_PER_SHARE,
 } from '../economy';
 import {
   BUBBLE_DURATION_TURNS,
@@ -79,7 +80,11 @@ describe('行動経済学バイアスの結線', () => {
       expect(getStockBuyPrice(s, 'brown')).toBe(buyPrice);
       // 請求（validateStockBuy）は表示と同じ買い価格
       const v = validateStockBuy(s, getCurrentPlayer(s).id, 'brown', 2);
-      expect(v).toEqual({ ok: true, cost: buyPrice * 2 });
+      // 2 枚目は 1 枚目で $5 上がった価格に乗数を掛ける
+      const secondPrice = Math.floor(
+        (base + PRICE_DELTA_PER_SHARE) * BUBBLE_MULTIPLIER + 1e-9,
+      );
+      expect(v).toEqual({ ok: true, cost: buyPrice + secondPrice });
     });
 
     it('売り価格（validateStockSell）にはバブル乗数を掛けない', () => {
@@ -91,7 +96,7 @@ describe('行動経済学バイアスの結線', () => {
       const base = s.stockMarket!.brown!.pricePerShare;
       expect(isStockBubbleEffective(s, 'brown')).toBe(true);
       const v = validateStockSell(s, holder.id, 'brown', 1);
-      expect(v).toEqual({ ok: true, proceeds: base });
+      expect(v).toEqual({ ok: true, proceeds: base - PRICE_DELTA_PER_SHARE });
     });
 
     it('他の色には波及しない', () => {

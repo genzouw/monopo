@@ -5,7 +5,7 @@ import type {
   EconomyStatus,
   Player,
 } from '../../game/types';
-import { getEffectiveStockPrice } from '../../game/economy';
+import { getEffectiveStockPrice, getStockSellPrice } from '../../game/economy';
 import Dialog from '../common/Dialog';
 import Button from '../common/Button';
 import styles from './ActionDialog.module.css';
@@ -87,15 +87,18 @@ export default function StockDialog({
           const market = stockMarket[color];
           if (!market) return null;
           const owned = currentPlayer.stocks?.[color] ?? 0;
-          // 売り価格（バブル乗数なし）と買い価格（バブル中は割高）を分けて持つ。
+          // 売り価格（1 枚売って下がったあとの価格。バブル乗数なし）と
+          // 買い価格（バブル中は割高）を分けて持つ。
           // 買い価格は呼び出し側が getStockBuyPrice で算出した値を受け取り、
           // 請求（validateStockBuy）と同じ経路に揃える。
-          const sellPrice = getEffectiveStockPrice(
+          const sellPrice = getStockSellPrice(
             market.pricePerShare,
             economyStatus,
           );
           const inBubble = bubbleColors?.includes(color) === true;
-          const price = buyPrices?.[color] ?? sellPrice;
+          const price =
+            buyPrices?.[color] ??
+            getEffectiveStockPrice(market.pricePerShare, economyStatus);
           const isMoneyShort = currentPlayer.money < price;
           const isBankShort = market.bankShares < SHARES_PER_TRADE;
           const canBuy = !isMoneyShort && !isBankShort;
@@ -111,10 +114,8 @@ export default function StockDialog({
             <div key={color} className={styles.propertyInfo}>
               <div className={styles.propertyName}>{COLOR_LABEL[color]}</div>
               <div className={styles.propertyPrice}>
-                {inBubble
-                  ? `かうとき: $${price} / うるとき: $${sellPrice}`
-                  : `かかく: $${price}`}{' '}
-                / じぶん: {owned}まい / ぎんこう: {market.bankShares}まい
+                かうとき: ${price} / うるとき: ${sellPrice} / じぶん: {owned}
+                まい / ぎんこう: {market.bankShares}まい
               </div>
               {inBubble && (
                 <div role="status" className={styles.noMoneyHintTight}>
