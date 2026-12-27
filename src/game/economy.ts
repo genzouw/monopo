@@ -130,12 +130,49 @@ export function isStockBubbleEffective(
   );
 }
 
-// 買い価格（バブル乗数あり）。表示と請求（validateStockBuy）で同じ値を使う。
+/**
+ * 次の 1 株の買い価格（バブル乗数あり）を返す。画面の表示に使う。
+ * @param state ゲーム状態
+ * @param color 銘柄のカラーグループ
+ * @returns 買い価格。市場が無ければ 0
+ */
 export function getStockBuyPrice(state: GameState, color: ColorGroup): number {
   const market = state.stockMarket?.[color];
   if (!market) return 0;
+  return stockBuyPriceAt(state, color, market.pricePerShare);
+}
+
+/**
+ * 次の 1 株の売り価格を返す。1 株売って下がったあとの基準価格で計算する。
+ * 売る前の価格で計算すると、買って上がった分が利益になり、同じ手番の売買だけで所持金を増やせる。
+ * @param basePrice 売る前の基準価格
+ * @param status 景気ステータス（景気補正が無効なら undefined）
+ * @returns 売り価格
+ */
+export function getStockSellPrice(
+  basePrice: number,
+  status?: EconomyStatus,
+): number {
+  return getEffectiveStockPrice(
+    calculateNextPrice(basePrice, -PRICE_DELTA_PER_SHARE),
+    status,
+  );
+}
+
+/**
+ * 指定した基準価格での 1 株の買い価格を返す。
+ * @param state ゲーム状態
+ * @param color 銘柄のカラーグループ
+ * @param basePrice 基準価格
+ * @returns 買い価格
+ */
+function stockBuyPriceAt(
+  state: GameState,
+  color: ColorGroup,
+  basePrice: number,
+): number {
   return composeBubblePrice(
-    market.pricePerShare,
+    basePrice,
     isStockBubbleEffective(state, color),
     getPricingEconomyStatus(state),
     'buy',
@@ -232,6 +269,14 @@ function precheckStockTrade(
   return { ok: true, market };
 }
 
+/**
+ * 株の購入を検証し、支払額を返す。1 株買うごとに基準価格が上がるため、合計は 1 株ずつ積み上げる。
+ * @param state ゲーム状態
+ * @param playerId 購入するプレイヤーの ID
+ * @param color 銘柄のカラーグループ
+ * @param shares 購入する株数
+ * @returns 購入できれば支払額、できなければ理由
+ */
 export function validateStockBuy(
   state: GameState,
   playerId: string,
@@ -245,8 +290,12 @@ export function validateStockBuy(
     return { ok: false, reason: 'INSUFFICIENT_BANK_SHARES' };
   const player = state.players.find((p) => p.id === playerId);
   if (!player) return { ok: false, reason: 'COLOR_UNKNOWN' };
-  const price = getStockBuyPrice(state, color);
-  const cost = price * shares;
+  // 1 株ずつ買ったときと同じ合計にする
+  let cost = 0;
+  for (let i = 0; i < shares; i++) {
+    const base = market.pricePerShare + i * PRICE_DELTA_PER_SHARE;
+    cost += stockBuyPriceAt(state, color, base);
+  }
   if (player.money < cost) return { ok: false, reason: 'INSUFFICIENT_FUNDS' };
   return { ok: true, cost };
 }
@@ -261,6 +310,14 @@ export type StockSellReason =
   | 'INVALID_SHARES'
   | 'INSUFFICIENT_HOLDINGS';
 
+/**
+ * 株の売却を検証し、受取額を返す。1 株売るごとに基準価格が下がるため、合計は 1 株ずつ積み上げる。
+ * @param state ゲーム状態
+ * @param playerId 売却するプレイヤーの ID
+ * @param color 銘柄のカラーグループ
+ * @param shares 売却する株数
+ * @returns 売却できれば受取額、できなければ理由
+ */
 export function validateStockSell(
   state: GameState,
   playerId: string,
@@ -274,11 +331,15 @@ export function validateStockSell(
   if (!player) return { ok: false, reason: 'COLOR_UNKNOWN' };
   const owned = player.stocks?.[color] ?? 0;
   if (owned < shares) return { ok: false, reason: 'INSUFFICIENT_HOLDINGS' };
-  const price = getEffectiveStockPrice(
-    market.pricePerShare,
-    getPricingEconomyStatus(state),
-  );
-  const proceeds = price * shares;
+  // 1 株ずつ売ったときと同じ合計にする
+  let proceeds = 0;
+  for (let i = 0; i < shares; i++) {
+    const base = calculateNextPrice(
+      market.pricePerShare,
+      -i * PRICE_DELTA_PER_SHARE,
+    );
+    proceeds += getStockSellPrice(base, getPricingEconomyStatus(state));
+  }
   return { ok: true, proceeds };
 }
 
