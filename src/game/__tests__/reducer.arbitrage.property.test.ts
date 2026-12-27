@@ -96,6 +96,7 @@ describe('同じ手番の中の売買', () => {
           const after = unwind(traded).players[0]!;
           expect(after.stocks?.brown).toBeUndefined();
           expect(after.esgHoldings).toBeUndefined();
+          expect(after.cryptoHolding).toBeUndefined();
           // 売買で損をすると返しきれないことがあるため、残ったローンを差し引いて比べる
           expect(after.money - (after.loanBalance ?? 0)).toBeLessThanOrEqual(
             before.money,
