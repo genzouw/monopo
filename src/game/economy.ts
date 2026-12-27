@@ -269,6 +269,14 @@ function precheckStockTrade(
   return { ok: true, market };
 }
 
+/**
+ * 株の購入を検証し、支払額を返す。1 株買うごとに基準価格が上がるため、合計は 1 株ずつ積み上げる。
+ * @param state ゲーム状態
+ * @param playerId 購入するプレイヤーの ID
+ * @param color 銘柄のカラーグループ
+ * @param shares 購入する株数
+ * @returns 購入できれば支払額、できなければ理由
+ */
 export function validateStockBuy(
   state: GameState,
   playerId: string,
@@ -302,6 +310,14 @@ export type StockSellReason =
   | 'INVALID_SHARES'
   | 'INSUFFICIENT_HOLDINGS';
 
+/**
+ * 株の売却を検証し、受取額を返す。1 株売るごとに基準価格が下がるため、合計は 1 株ずつ積み上げる。
+ * @param state ゲーム状態
+ * @param playerId 売却するプレイヤーの ID
+ * @param color 銘柄のカラーグループ
+ * @param shares 売却する株数
+ * @returns 売却できれば受取額、できなければ理由
+ */
 export function validateStockSell(
   state: GameState,
   playerId: string,
