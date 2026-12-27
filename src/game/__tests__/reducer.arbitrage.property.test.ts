@@ -1,25 +1,63 @@
 import * as fc from 'fast-check';
+import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 import type { GameAction } from '../actions';
-import { PRICE_DELTA_PER_SHARE, STOCK_MIN_PRICE } from '../economy';
+import { BOARD_SPACES } from '../board';
+import {
+  HOUSE_PRICE_BOOST,
+  PRICE_DELTA_PER_SHARE,
+  STOCK_INITIAL_PRICE,
+  STOCK_MIN_PRICE,
+} from '../economy';
 import { createInitialGameState, gameReducer } from '../reducer';
+import { GameStateSchema } from '../schema';
 import { ECONOMY_FACTORS } from '../systems/macroEconomy';
 import type { EconomyStatus, GameState } from '../types';
 
-/** 1 回の売買。buy が true なら買う（ローンは借りる）、false なら売る（返す） */
+/** 1 回の売買。buy が true なら買う（ローンは借りる、家は建てる）、false なら売る（返す） */
 type Trade = {
-  kind: 'stock' | 'crypto' | 'esg' | 'loan';
+  kind: 'stock' | 'house' | 'crypto' | 'esg' | 'loan';
   buy: boolean;
   shares: number;
   amount: number;
 };
 
 const trade: fc.Arbitrary<Trade> = fc.record({
-  kind: fc.constantFrom('stock', 'crypto', 'esg', 'loan'),
+  kind: fc.constantFrom('stock', 'house', 'crypto', 'esg', 'loan'),
   buy: fc.boolean(),
   shares: fc.integer({ min: 1, max: 5 }),
   amount: fc.integer({ min: 1, max: 300 }),
 });
+
+const BROWN_SPACES = BOARD_SPACES.filter((s) => s.color === 'brown');
+
+/** P1 が茶色の物件をすべて持ち、それぞれに houses 軒の家がある状態にする */
+function ownBrown(state: GameState, houses: number): GameState {
+  const [owner, ...others] = state.players;
+  const ids = BROWN_SPACES.map((s) => s.id);
+  return {
+    ...state,
+    players: [{ ...owner!, properties: ids }, ...others],
+    propertyStates: {
+      ...state.propertyStates,
+      ...Object.fromEntries(
+        ids.map((id) => [
+          id,
+          { ownerId: owner!.id, houses, isMortgaged: false },
+        ]),
+      ),
+    },
+  };
+}
+
+/** 茶色の家をすべて売ったときの受取額 */
+function houseValue(state: GameState): number {
+  return BROWN_SPACES.reduce(
+    (sum, s) =>
+      sum + state.propertyStates[s.id]!.houses * Math.floor(s.houseCost! / 2),
+    0,
+  );
+}
 
 function toAction(
   playerId: string,
@@ -28,6 +66,11 @@ function toAction(
   switch (kind) {
     case 'stock':
       return { type: buy ? 'BUY_STOCK' : 'SELL_STOCK', color: 'brown', shares };
+    case 'house': {
+      // 家は均等に建てる・売る決まりのため、どちらの物件も選ばれるようにする
+      const { id } = BROWN_SPACES[amount % BROWN_SPACES.length]!;
+      return { type: buy ? 'BUILD_HOUSE' : 'SELL_HOUSE', propertyId: id };
+    }
     case 'crypto':
       return buy ? { type: 'BUY_CRYPTO', amount } : { type: 'SELL_CRYPTO' };
     case 'esg':
@@ -58,8 +101,9 @@ describe('同じ手番の中の売買', () => {
         fc.integer({ min: STOCK_MIN_PRICE / PRICE_DELTA_PER_SHARE, max: 60 }),
         fc.constantFrom(...(Object.keys(ECONOMY_FACTORS) as EconomyStatus[])),
         fc.boolean(),
+        fc.integer({ min: 0, max: 5 }),
         fc.array(trade, { minLength: 1, maxLength: 20 }),
-        (priceSteps, economyStatus, bubble, trades) => {
+        (priceSteps, economyStatus, bubble, houses, trades) => {
           const started = gameReducer(createInitialGameState(), {
             type: 'START_GAME',
             playerNames: ['P1', 'P2'],
@@ -73,7 +117,7 @@ describe('同じ手番の中の売買', () => {
             },
           });
           const initial: GameState = {
-            ...started,
+            ...ownBrown(started, houses),
             economyStatus,
             // バブルは、始まった手番の次の手番から買い価格に効く
             turnCount: 1,
@@ -97,12 +141,85 @@ describe('同じ手番の中の売買', () => {
           expect(after.stocks?.brown).toBeUndefined();
           expect(after.esgHoldings).toBeUndefined();
           expect(after.cryptoHolding).toBeUndefined();
-          // 売買で損をすると返しきれないことがあるため、残ったローンを差し引いて比べる
-          expect(after.money - (after.loanBalance ?? 0)).toBeLessThanOrEqual(
-            before.money,
-          );
+          // 売買で損をすると返しきれないことがあるため、残ったローンを差し引いて比べる。
+          // 家は始めから持っていることもあるため、売ったときの受取額を足して比べる
+          expect(
+            after.money - (after.loanBalance ?? 0) + houseValue(traded),
+          ).toBeLessThanOrEqual(before.money + houseValue(initial));
         },
       ),
+    );
+  });
+
+  it('株を買い、家を建て、株を売り、家を売っても、所持金が増えない', () => {
+    const initial = ownBrown(
+      gameReducer(createInitialGameState(), {
+        type: 'START_GAME',
+        playerNames: ['P1', 'P2'],
+        playerTokens: ['🐶', '🐱'],
+        features: { stocks: true },
+      }),
+      0,
+    );
+    const propertyId = BROWN_SPACES[0]!.id;
+    const actions: GameAction[] = [
+      { type: 'BUY_STOCK', color: 'brown', shares: 10 },
+      { type: 'BUILD_HOUSE', propertyId },
+      { type: 'SELL_STOCK', color: 'brown', shares: 10 },
+      { type: 'SELL_HOUSE', propertyId },
+    ];
+    const traded = actions.reduce(gameReducer, initial);
+    // 株の往復は損得なし。家は $50 で建てて $25 で売る
+    expect(traded.players[0]!.money).toBe(1475);
+    expect(houseValue(traded)).toBe(0);
+    const ended = gameReducer(traded, { type: 'END_TURN' });
+    expect(ended.stockMarket).toEqual(initial.stockMarket);
+  });
+
+  it('所持金が足りないときは家を建てられない', () => {
+    const started = ownBrown(
+      gameReducer(createInitialGameState(), {
+        type: 'START_GAME',
+        playerNames: ['P1', 'P2'],
+        playerTokens: ['🐶', '🐱'],
+      }),
+      0,
+    );
+    const { id: propertyId, houseCost } = BROWN_SPACES[0]!;
+    const withMoney = (money: number): GameState => ({
+      ...started,
+      players: started.players.map((p, i) => (i === 0 ? { ...p, money } : p)),
+    });
+    const build: GameAction = { type: 'BUILD_HOUSE', propertyId };
+    const short = withMoney(houseCost! - 1);
+    expect(gameReducer(short, build)).toBe(short);
+    const exact = gameReducer(withMoney(houseCost!), build);
+    expect(exact.propertyStates[propertyId]!.houses).toBe(1);
+    expect(exact.players[0]!.money).toBe(0);
+  });
+
+  it('家を建てた手番の途中で保存しても、再開後の手番の終わりに株価が上がる', () => {
+    const started = gameReducer(createInitialGameState(), {
+      type: 'START_GAME',
+      playerNames: ['P1', 'P2'],
+      playerTokens: ['🐶', '🐱'],
+      features: { stocks: true },
+    });
+    const built = gameReducer(ownBrown(started, 0), {
+      type: 'BUILD_HOUSE',
+      propertyId: BROWN_SPACES[0]!.id,
+    });
+    const savedState = v.parse(
+      GameStateSchema,
+      JSON.parse(JSON.stringify(built)),
+    );
+    const resumed = gameReducer(createInitialGameState(), {
+      type: 'RESUME_GAME',
+      savedState,
+    });
+    const ended = gameReducer(resumed, { type: 'END_TURN' });
+    expect(ended.stockMarket?.brown?.pricePerShare).toBe(
+      STOCK_INITIAL_PRICE + HOUSE_PRICE_BOOST,
     );
   });
 });

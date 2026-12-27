@@ -33,7 +33,9 @@ import {
   HOUSE_PRICE_BOOST,
   PRICE_DELTA_PER_SHARE,
   calculateForceBuyMultiplier,
+  addPendingHouseBoost,
   calculateNextPrice,
+  settleHouseBoosts,
   createInitialStockMarket,
   distributeDividends,
   getPricingEconomyStatus,
@@ -484,7 +486,7 @@ function changedMessages(states: GameState[]): string[] {
 }
 
 /**
- * 手番を 1 つ数えて手番終了時の処理（資産イベント・景気・保険・行動バイアス）を適用し、
+ * 手番を 1 つ数えて手番終了時の処理（資産イベント・景気・保険・行動バイアス・家の建設と売却による株価の変化）を適用し、
  * 次の破産していないプレイヤーの手番をさいころを振る前から始める。
  * VC の精算は出目の合計を使うため、出目を戻すのは処理の後にする。
  * さいころを振らずに終わる手番では、満期の VC を次に振った手番の終わりまで持ち越す。
@@ -530,9 +532,12 @@ function advanceTurn(state: GameState): {
     ...bias.messages,
   ];
 
+  const stockMarket = settleHouseBoosts(stateAfterInsurance.stockMarket);
+
   return {
     state: {
       ...stateAfterInsurance,
+      ...(stockMarket && { stockMarket }),
       currentPlayerIndex: nextIndex,
       turnPhase: 'roll',
       turnCount: nextTurnCount,
@@ -1575,6 +1580,8 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
 
       const space = getSpaceById(action.propertyId, state.board);
       if (space?.houseCost === undefined || space.houseCost === 0) return state;
+      // 所持金が足りない建設は受け付けない（建設の画面のボタンと同じ条件）
+      if (player.money < space.houseCost) return state;
 
       const currentPropState = getPropertyState(
         state.propertyStates,
@@ -1593,7 +1600,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
       });
 
       const houseName = currentPropState.houses + 1 === 5 ? 'ホテル' : 'おうち';
-      // P1 拡張: 物件の家・ホテル建設で対象エリアの株価を上昇
+      // P1 拡張: 物件の家・ホテル建設で、手番の終わりに対象エリアの株価を上昇
       const boostedState = applyHousePriceBoost(
         newState,
         space.color,
@@ -1639,7 +1646,7 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         money: player.money + sellPrice,
       });
 
-      // P1 拡張: 家・ホテル売却で対象エリアの株価を下降（建設と対称）
+      // P1 拡張: 家・ホテル売却で、手番の終わりに対象エリアの株価を下降（建設と対称）
       const boostedState = applyHousePriceBoost(
         newState,
         space.color,
@@ -2445,7 +2452,7 @@ function applyStockTrade(
 }
 
 // ── P1 ヘルパー: 家・ホテル建設/売却による株価ブースト ──
-// delta > 0: 建設で株価上昇、delta < 0: 売却で株価下降。
+// delta > 0: 建設で株価上昇、delta < 0: 売却で株価下降。株価への反映は advanceTurn で行う。
 // stocks 機能 OFF または対象色の市場が未初期化なら何もしない（既存挙動互換）。
 function applyHousePriceBoost(
   state: GameState,
@@ -2453,18 +2460,8 @@ function applyHousePriceBoost(
   delta: number,
 ): GameState {
   if (!isStocksEnabled(state) || !color) return state;
-  const market = state.stockMarket?.[color];
-  if (!market) return state;
-  return {
-    ...state,
-    stockMarket: {
-      ...state.stockMarket,
-      [color]: {
-        ...market,
-        pricePerShare: calculateNextPrice(market.pricePerShare, delta),
-      },
-    },
-  };
+  const stockMarket = addPendingHouseBoost(state.stockMarket, color, delta);
+  return stockMarket ? { ...state, stockMarket } : state;
 }
 
 // ── 競売の次のプレイヤーを探すヘルパー ──

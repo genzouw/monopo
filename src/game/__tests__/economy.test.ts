@@ -423,7 +423,7 @@ describe('reducer P1 拡張', () => {
   });
 
   describe('BUILD_HOUSE による株価ブースト', () => {
-    it('stocks ON: 家を建てるとそのエリアの株価が +HOUSE_PRICE_BOOST', () => {
+    it('stocks ON: 家を建てると、手番の終わりにそのエリアの株価が +HOUSE_PRICE_BOOST', () => {
       const targetSpace = BOARD_SPACES.find(
         (s) => s.type === 'property' && s.color === 'brown',
       )!;
@@ -449,9 +449,14 @@ describe('reducer P1 拡張', () => {
         type: 'BUILD_HOUSE',
         propertyId: targetSpace.id,
       });
-      expect(next.stockMarket?.brown?.pricePerShare).toBe(
+      expect(next.stockMarket?.brown?.pricePerShare).toBe(beforePrice);
+      const ended = gameReducer(next, { type: 'END_TURN' });
+      expect(ended.stockMarket?.brown?.pricePerShare).toBe(
         beforePrice + HOUSE_PRICE_BOOST,
       );
+      // 反映は 1 回だけ
+      const endedTwice = gameReducer(ended, { type: 'END_TURN' });
+      expect(endedTwice.stockMarket?.brown).toEqual(ended.stockMarket?.brown);
     });
 
     it('stocks OFF: 株価ブーストは発生しない（stockMarket undefined）', () => {
@@ -483,7 +488,7 @@ describe('reducer P1 拡張', () => {
   });
 
   describe('SELL_HOUSE による株価下降', () => {
-    it('stocks ON: 家を売るとそのエリアの株価が -HOUSE_PRICE_BOOST', () => {
+    it('stocks ON: 家を売ると、手番の終わりにそのエリアの株価が -HOUSE_PRICE_BOOST', () => {
       const targetSpace = BOARD_SPACES.find(
         (s) => s.type === 'property' && s.color === 'brown',
       )!;
@@ -509,9 +514,14 @@ describe('reducer P1 拡張', () => {
         type: 'SELL_HOUSE',
         propertyId: targetSpace.id,
       });
-      expect(next.stockMarket?.brown?.pricePerShare).toBe(
+      expect(next.stockMarket?.brown?.pricePerShare).toBe(beforePrice);
+      const ended = gameReducer(next, { type: 'END_TURN' });
+      expect(ended.stockMarket?.brown?.pricePerShare).toBe(
         Math.max(beforePrice - HOUSE_PRICE_BOOST, STOCK_MIN_PRICE),
       );
+      // 反映は 1 回だけ
+      const endedTwice = gameReducer(ended, { type: 'END_TURN' });
+      expect(endedTwice.stockMarket?.brown).toEqual(ended.stockMarket?.brown);
     });
   });
 
