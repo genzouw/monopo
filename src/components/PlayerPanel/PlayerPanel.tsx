@@ -57,7 +57,7 @@ const MemoizedPlayerChip = memo(function MemoizedPlayerChip({
   const playerDescriptionId = useId();
   // `onPlayerClick` が渡されていない場合に加え、他プレイヤーの操作・処理中（`disabled`）も無効理由の対象とする。
   const isDisabled = disabled || !onPlayerClick;
-  const moneyText = `$${player.money.toLocaleString()}`;
+  const moneyAmount = player.money.toLocaleString();
   const loanText = `$${player.loanBalance}`;
   return (
     <div className={styles.playerChipContainer}>
@@ -66,7 +66,7 @@ const MemoizedPlayerChip = memo(function MemoizedPlayerChip({
         // 名前には、見えている文字を同じ表記・同じ順で入れる（WCAG 2.5.3）。
         // 間に挟む項目名は丸括弧で囲む。axe-core は丸括弧の中を除いて照合する
         aria-label={
-          `${player.token} ${player.name} 所持金 ${moneyText}` +
+          `${player.token} ${player.name} 所持金 $${moneyAmount}` +
           (player.creditScore !== undefined
             ? ` (信用スコア) ${player.creditScore}`
             : '') +
@@ -98,7 +98,8 @@ const MemoizedPlayerChip = memo(function MemoizedPlayerChip({
         style={{ background: getOwnerBg(player.id) }}
       >
         <span aria-hidden="true">{player.token}</span>
-        <span aria-hidden="true">{moneyText}</span>
+        {/* "$" と数値は別のテキストノードにする。結合すると描画がわずかに変わり、画像比較が落ちる */}
+        <span aria-hidden="true">${moneyAmount}</span>
         {player.creditScore !== undefined && (
           <span
             className={styles.jailBadge}
@@ -116,7 +117,7 @@ const MemoizedPlayerChip = memo(function MemoizedPlayerChip({
               isDisabled ? undefined : `${LABEL_LOAN_BALANCE}: ${loanText}`
             }
           >
-            🏦{loanText}
+            🏦${player.loanBalance}
           </span>
         )}
         {player.inJail && (
