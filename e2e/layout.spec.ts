@@ -96,16 +96,16 @@ test('横向きの画面で盤面とボタンがホームインジケーター�
   );
 
   // 操作欄は、最後までスクロールしたときに一番下のボタンが重ならなければよい
-  const lastButtonBottom = await page
+  const buttonBottoms = await page
     .locator('[class*="_gameBoard_"]')
     .evaluate((board) => {
       board.scrollTop = board.scrollHeight;
-      return Math.max(
-        ...Array.from(
-          board.querySelectorAll('[class*="_actions_"] button'),
-          (el) => el.getBoundingClientRect().bottom,
-        ),
+      return Array.from(
+        board.querySelectorAll('[class*="_actions_"] button'),
+        (el) => el.getBoundingClientRect().bottom,
       );
     });
-  expect(lastButtonBottom).toBeLessThanOrEqual(safeBottom);
+  // ボタンが 1 件も見つからないと Math.max が -Infinity になり、下の検査が通ってしまう
+  expect(buttonBottoms.length).toBeGreaterThan(0);
+  expect(Math.max(...buttonBottoms)).toBeLessThanOrEqual(safeBottom);
 });
