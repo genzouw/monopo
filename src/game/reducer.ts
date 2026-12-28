@@ -80,7 +80,6 @@ import {
   calculateCreditScoreOnBankruptcy,
   calculateCreditScoreOnPayment,
   isCreditScoreEnabled,
-  isCreditScorePurchaseBlocked,
   CREDIT_SCORE_INITIAL,
 } from './systems/credit';
 import {
@@ -1307,18 +1306,6 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         !isPurchasableSpace(state.propertyStates, space.id)
       )
         return state;
-
-      // 信用スコア拡張: スコアが低い場合、高額物件の購入を制限
-      if (
-        isCreditScoreEnabled(state) &&
-        player.creditScore !== undefined &&
-        isCreditScorePurchaseBlocked(player.creditScore, space.price)
-      ) {
-        return {
-          ...state,
-          message: `信用スコアが低いため$${space.price}の物件は購入できないよ（現在のスコア: ${player.creditScore}）`,
-        };
-      }
 
       const newState = updateCurrentPlayer(state, {
         money: player.money - space.price,

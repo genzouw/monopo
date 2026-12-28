@@ -127,7 +127,7 @@ const FeatureFlagsSchema = v.object({
   altAssets: flag, // P3 拡張: 新アセットクラス（暗号資産・VC・ESG）
   insurance: flag, // P2-c 拡張: 不動産保険（火災リスク・保険料・補填）
   macroEconomy: flag, // Phase 2-a: マクロ経済サイクル
-  creditScore: flag, // 信用スコア（借入金利優遇・物件購入制限）
+  creditScore: flag, // 信用スコア（借入金利優遇）
   loan: flag, // 変動/固定金利ローン
   progressiveTax: flag, // 累進課税・公共基金・再分配・節税アクション
   behavioralBias: flag, // 行動経済学バイアス。stocks が ON のときだけ作動する
