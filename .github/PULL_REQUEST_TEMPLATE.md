@@ -38,6 +38,7 @@
 
 - [ ] `bun run lint` がパスする
 - [ ] `bun run typecheck` がパスする
+- [ ] 画面の見た目や文言を変えた場合、`Visual (Playwright screenshots)` の結果を確認し、差分が意図どおりなら基準画像を更新した（手順は [README](../README.md) の `test:e2e:visual` を参照）
 - [ ] 破壊的変更がある場合、README または docs を更新した
 - [ ] DB マイグレーションがある場合、ロールバック手順を確認した
 - [ ] secret / 個人情報を含むコードや設定が含まれていない
