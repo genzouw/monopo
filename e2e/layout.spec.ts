@@ -38,6 +38,12 @@ for (const { name, viewport } of [
     );
     expect(minSide).toBeGreaterThanOrEqual(MIN_TARGET_PX);
 
+    // 高さが足りないときに所持金の欄が縮むと、金額が切れて読めない
+    const clippedHeight = await page
+      .locator('[class*="_allPlayers_"]')
+      .evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(clippedHeight).toBeLessThanOrEqual(0);
+
     // 主要ボタンの文言が語の途中で折り返すと、子どもが読みにくくなる
     const lineCount = await page
       .getByRole('button', { name: /さいころをふる/ })
@@ -50,3 +56,56 @@ for (const { name, viewport } of [
     expect(lineCount).toBe(1);
   });
 }
+
+test('横向きの画面で盤面とボタンがホームインジケーターの領域と重ならない', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== 'chromium',
+    'safe area の再現に Chromium の CDP を使うため',
+  );
+  // ホームインジケーターのある iPhone を横向きにしたときの値（CSS ピクセル）
+  const viewport = { width: 812, height: 325 };
+  const insets = { top: 0, left: 50, right: 50, bottom: 21 };
+  const safeBottom = viewport.height - insets.bottom;
+
+  await page.setViewportSize(viewport);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+  await page.addInitScript(
+    (s) => localStorage.setItem('monopo-save', s),
+    readFileSync('e2e/fixtures/save-board.json', 'utf8'),
+  );
+  await page.goto('./');
+  await page.getByRole('button', { name: 'つづきからあそぶ' }).click();
+
+  const spaces = page.locator(SPACE);
+  await expect(spaces).toHaveCount(40);
+  const rects = await spaces.evaluateAll((els) =>
+    els.map((el) => {
+      const { width, height, bottom } = el.getBoundingClientRect();
+      return { minSide: Math.min(width, height), bottom };
+    }),
+  );
+  expect(Math.max(...rects.map((r) => r.bottom))).toBeLessThanOrEqual(
+    safeBottom,
+  );
+  expect(Math.min(...rects.map((r) => r.minSide))).toBeGreaterThanOrEqual(
+    MIN_TARGET_PX,
+  );
+
+  // 操作欄は、最後までスクロールしたときに一番下のボタンが重ならなければよい
+  const lastButtonBottom = await page
+    .locator('[class*="_gameBoard_"]')
+    .evaluate((board) => {
+      board.scrollTop = board.scrollHeight;
+      return Math.max(
+        ...Array.from(
+          board.querySelectorAll('[class*="_actions_"] button'),
+          (el) => el.getBoundingClientRect().bottom,
+        ),
+      );
+    });
+  expect(lastButtonBottom).toBeLessThanOrEqual(safeBottom);
+});

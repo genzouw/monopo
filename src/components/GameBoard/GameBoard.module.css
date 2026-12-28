@@ -128,11 +128,14 @@
 /* 横向きのスマートフォンでは縦に積むと盤面の高さが残らないため、盤面を左、操作を右に並べる */
 @media (orientation: landscape) and (max-height: 500px) {
   .gameBoard {
+    /* 下端のマスやボタンがホームインジケーターと重ならないように空ける */
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
     /* 正方形に近い画面でも操作欄の幅が残るように、盤面を画面幅の 6 割までにする */
-    --board-size: min(100dvh, 60vw);
+    --board-size: min(100dvh - var(--safe-bottom), 60vw);
     display: grid;
     grid-template-columns: var(--board-size) minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
+    /* どの行も中身より縮めない。縮めると所持金の欄が切れ、操作欄の下の余白もスクロール範囲に入らない */
+    grid-template-rows: min-content min-content minmax(min-content, 1fr);
     overflow-y: auto;
   }
   .boardSection {
@@ -142,6 +145,9 @@
     /* 操作欄がはみ出してスクロールしても、盤面を画面内に残す */
     position: sticky;
     top: 0;
+  }
+  .actions {
+    padding-bottom: max(12px, var(--safe-bottom));
   }
   /* 右の列が狭いため左右の余白を詰め、主要ボタンの文言が語の途中で折り返さないようにする */
   .primaryAction button {
