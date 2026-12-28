@@ -31,7 +31,7 @@ const FEATURE_TOGGLES: Array<{
   },
   {
     key: 'macroEconomy',
-    label: '🌐 けいきサイクル（検証）（マクロ経済）',
+    label: '🌐 けいきサイクル（マクロ経済）',
     description:
       'ゲーム中に「好況」「不況」「金融危機」などの景気が変わるよ。景気がよいと家賃が増えて、悪いと減るよ',
   },
