@@ -58,7 +58,8 @@ const MemoizedPlayerChip = memo(function MemoizedPlayerChip({
   // `onPlayerClick` が渡されていない場合に加え、他プレイヤーの操作・処理中（`disabled`）も無効理由の対象とする。
   const isDisabled = disabled || !onPlayerClick;
   const moneyAmount = player.money.toLocaleString();
-  const loanText = `$${player.loanBalance}`;
+  const loanAmount = String(player.loanBalance);
+  const loanText = `$${loanAmount}`;
   return (
     <div className={styles.playerChipContainer}>
       <button
@@ -117,7 +118,7 @@ const MemoizedPlayerChip = memo(function MemoizedPlayerChip({
               isDisabled ? undefined : `${LABEL_LOAN_BALANCE}: ${loanText}`
             }
           >
-            🏦${player.loanBalance}
+            🏦${loanAmount}
           </span>
         )}
         {player.inJail && (
