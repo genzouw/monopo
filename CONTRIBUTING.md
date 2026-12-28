@@ -89,6 +89,28 @@ fast-check のプロパティテストはシードを固定して実行します
 
 テストを追加したら `bun run test:coverage` も実行してください。カバレッジが閾値を上回ると `vite.config.ts` の `coverage.thresholds` が自動で引き上げられるので、更新された閾値もあわせてコミットしてください。CI（環境変数 `CI` が設定された環境）では閾値を書き換えません。
 
+## 不具合報告の発生箇所を元のソースに戻す
+
+エラー画面から作られた不具合報告の「発生箇所」は、本番ビルドのファイル名・行・列です。次のコマンドで、公開中のソースマップを取得して元のソースの位置に戻します。`POS` には「発生箇所」の 1 行を入れてください。
+
+```bash
+POS='assets/index-XXXXXXXX.js:21:1170'
+curl -fsS "https://genzouw.github.io/monopo/${POS%%:*}.map" -o index.js.map
+node --input-type=module -e '
+import { readFileSync } from "node:fs";
+import { SourceMap } from "node:module";
+const [, line, column] = process.argv[1].split(":");
+const map = new SourceMap(JSON.parse(readFileSync("index.js.map", "utf8")));
+console.log(map.findOrigin(Number(line), Number(column)));
+' "$POS"
+```
+
+公開中の版が報告時より新しく、`curl` が 404 になる場合は、次の手順で `.map` を作り直します。
+
+1. 報告より前の `main` のコミットを、新しい順にチェックアウトする。
+2. `bun install --frozen-lockfile --ignore-scripts` と `bun run build` を実行する。
+3. `dist/assets` の JS のファイル名が報告と一致したら、その版の `.map` を `index.js.map` にコピーし、上の `node` コマンドを実行する。一致しなければ、1 つ前のコミットで手順 1 からやり直す。
+
 ## プルリクエスト (PR) の作成手順
 
 1. リポジトリをフォークし、ローカルにクローンする。
