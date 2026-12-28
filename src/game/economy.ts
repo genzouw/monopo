@@ -160,6 +160,27 @@ export function getStockSellPrice(
 }
 
 /**
+ * 複数の株を売ったときの受取額を返す。1 株売るごとに基準価格が下がるため、合計は 1 株ずつ積み上げる。
+ * 手での売却と、所持金がマイナスになったときの自動の換金の両方で使う。
+ * @param basePrice 売る前の基準価格
+ * @param shares 売る株数
+ * @param status 景気ステータス（景気補正が無効なら undefined）
+ * @returns 受取額の合計
+ */
+export function calculateStockSellProceeds(
+  basePrice: number,
+  shares: number,
+  status?: EconomyStatus,
+): number {
+  let proceeds = 0;
+  for (let i = 0; i < shares; i++) {
+    const base = calculateNextPrice(basePrice, -i * PRICE_DELTA_PER_SHARE);
+    proceeds += getStockSellPrice(base, status);
+  }
+  return proceeds;
+}
+
+/**
  * 指定した基準価格での 1 株の買い価格を返す。
  * @param state ゲーム状態
  * @param color 銘柄のカラーグループ
@@ -311,7 +332,7 @@ export type StockSellReason =
   | 'INSUFFICIENT_HOLDINGS';
 
 /**
- * 株の売却を検証し、受取額を返す。1 株売るごとに基準価格が下がるため、合計は 1 株ずつ積み上げる。
+ * 株の売却を検証し、受取額を返す。
  * @param state ゲーム状態
  * @param playerId 売却するプレイヤーの ID
  * @param color 銘柄のカラーグループ
@@ -331,15 +352,11 @@ export function validateStockSell(
   if (!player) return { ok: false, reason: 'COLOR_UNKNOWN' };
   const owned = player.stocks?.[color] ?? 0;
   if (owned < shares) return { ok: false, reason: 'INSUFFICIENT_HOLDINGS' };
-  // 1 株ずつ売ったときと同じ合計にする
-  let proceeds = 0;
-  for (let i = 0; i < shares; i++) {
-    const base = calculateNextPrice(
-      market.pricePerShare,
-      -i * PRICE_DELTA_PER_SHARE,
-    );
-    proceeds += getStockSellPrice(base, getPricingEconomyStatus(state));
-  }
+  const proceeds = calculateStockSellProceeds(
+    market.pricePerShare,
+    shares,
+    getPricingEconomyStatus(state),
+  );
   return { ok: true, proceeds };
 }
 
