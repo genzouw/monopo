@@ -13,6 +13,8 @@ import {
   validateRepayLoan,
   isLoanEnabled,
 } from '../systems/loan';
+import { STOCK_INITIAL_PRICE, STOCK_MIN_PRICE } from '../economy';
+import { createInitialGameState, gameReducer } from '../reducer';
 import { itemAt } from '../../test-utils';
 
 const makeState = (overrides: Partial<GameState> = {}): GameState =>
@@ -385,12 +387,12 @@ describe('loan', () => {
       },
     };
 
-    it('景気未指定なら基準価格で換金する（既存挙動互換）', () => {
+    it('景気未指定なら、1 株ずつ下がる基準価格の合計で換金する', () => {
       const { proceeds } = liquidateNonPropertyAssets(
         makePlayerWithStocks(),
         stockMarket,
       );
-      expect(proceeds).toBe(1000); // 100 × 10
+      expect(proceeds).toBe(725); // 95 + 90 + … + 50
     });
 
     it('金融危機時は実効株価（0.4倍）で換金額が下がる', () => {
@@ -399,7 +401,129 @@ describe('loan', () => {
         stockMarket,
         'crisis',
       );
-      expect(proceeds).toBe(400); // 40 × 10
+      expect(proceeds).toBe(290); // 38 + 36 + … + 20
+    });
+  });
+
+  describe('自動の換金と手での売却', () => {
+    /** 手番のプレイヤーだけを patch で書き換えた、株・ローン・景気が有効なゲームを作る */
+    const startedGame = (patch: Partial<Player>): GameState => {
+      const started = gameReducer(createInitialGameState(), {
+        type: 'START_GAME',
+        playerNames: ['P1', 'P2'],
+        playerTokens: ['🐶', '🐱'],
+        features: { stocks: true, loan: true, macroEconomy: true },
+      });
+      return {
+        ...started,
+        economyStatus: 'normal',
+        turnPhase: 'stock',
+        players: started.players.map((p, i) =>
+          i === 0 ? { ...p, ...patch } : p,
+        ),
+      };
+    };
+
+    /** 茶色と赤の株価を price にする */
+    const withPrice = (state: GameState, price: number): GameState => ({
+      ...state,
+      stockMarket: {
+        ...state.stockMarket,
+        brown: { ...state.stockMarket!.brown!, pricePerShare: price },
+        red: { ...state.stockMarket!.red!, pricePerShare: price },
+      },
+    });
+
+    const statuses: EconomyStatus[] = ['boom', 'normal', 'recession', 'crisis'];
+    // 下限に近い株価では、途中から 1 株の売値が下がらなくなる
+    const prices = [STOCK_MIN_PRICE, STOCK_MIN_PRICE + 15, STOCK_INITIAL_PRICE];
+
+    it.each(
+      statuses.flatMap((status) => prices.map((price) => ({ status, price }))),
+    )(
+      '景気が $status で株価が $price のとき、全株を手で売った受取額と一致する',
+      ({ status, price }) => {
+        const state: GameState = {
+          ...withPrice(
+            startedGame({ money: 0, stocks: { brown: 10, red: 3 } }),
+            price,
+          ),
+          economyStatus: status,
+        };
+        const soldBrown = gameReducer(state, {
+          type: 'SELL_STOCK',
+          color: 'brown',
+          shares: 10,
+        });
+        const sold = gameReducer(soldBrown, {
+          type: 'SELL_STOCK',
+          color: 'red',
+          shares: 3,
+        });
+
+        const { proceeds } = liquidateNonPropertyAssets(
+          itemAt(state.players, 0),
+          state.stockMarket,
+          status,
+        );
+
+        expect(proceeds).toBeGreaterThan(0);
+        expect(proceeds).toBe(itemAt(sold.players, 0).money);
+      },
+    );
+
+    it('株を買った手番の支払いで換金されても、買値を超える額は戻らない', () => {
+      const bought = gameReducer(startedGame({ money: 1500 }), {
+        type: 'BUY_STOCK',
+        color: 'brown',
+        shares: 10,
+      });
+      expect(itemAt(bought.players, 0).money).toBe(275);
+      // 残りの $275 に対して $300 を支払う
+      const settled = gameReducer(
+        {
+          ...bought,
+          players: bought.players.map((p, i) =>
+            i === 0 ? { ...p, money: p.money - 300 } : p,
+          ),
+        },
+        { type: 'CLOSE_STOCK_DIALOG' },
+      );
+      const player = itemAt(settled.players, 0);
+      expect(player.stocks).toBeUndefined();
+      expect(player.money).toBe(1200);
+    });
+
+    // $150 の株 10 枚の受取額は $1,225
+    it.each([
+      {
+        name: '同額なら、破産せずに手番を続ける',
+        debt: 1225,
+        properties: [],
+        expected: { money: 0, isBankrupt: false, turnPhase: 'roll' },
+      },
+      {
+        name: '比べて $1 多く物件があれば、強制売却になる',
+        debt: 1226,
+        properties: ['mediterranean'],
+        expected: { money: -1, isBankrupt: false, turnPhase: 'forceSell' },
+      },
+      {
+        name: '比べて $1 多く物件も無ければ、破産する',
+        debt: 1226,
+        properties: [],
+        expected: { money: 0, isBankrupt: true, turnPhase: 'roll' },
+      },
+    ])('負債が受取額と$name', ({ debt, properties, expected }) => {
+      const state = withPrice(
+        startedGame({ money: -debt, properties, stocks: { brown: 10 } }),
+        150,
+      );
+      const next = gameReducer(state, { type: 'CLOSE_STOCK_DIALOG' });
+      const { money, isBankrupt } = itemAt(next.players, 0);
+      expect({ money, isBankrupt, turnPhase: next.turnPhase }).toEqual(
+        expected,
+      );
     });
   });
 });
