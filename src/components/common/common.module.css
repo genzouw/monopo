@@ -49,7 +49,7 @@
 .danger {
   background: var(--color-danger);
   color: var(--color-white);
-  box-shadow: 0 3px 0 #c0392b;
+  box-shadow: 0 3px 0 #96281b;
 }
 .ghost {
   background: transparent;
