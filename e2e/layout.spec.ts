@@ -108,4 +108,15 @@ test('横向きの画面で盤面とボタンがホームインジケーター�
   // ボタンが 1 件も見つからないと Math.max が -Infinity になり、下の検査が通ってしまう
   expect(buttonBottoms.length).toBeGreaterThan(0);
   expect(Math.max(...buttonBottoms)).toBeLessThanOrEqual(safeBottom);
+
+  // 操作欄をスクロールしても、盤面は画面内に残る
+  for (const space of await spaces.all()) {
+    await expect(space).toBeInViewport({ ratio: 1 });
+  }
+  // メッセージ欄は、右上の音声ボタンより左で終わる
+  const messageBox = await page.locator('[class*="_message_"]').boundingBox();
+  const muteBox = await page
+    .getByRole('button', { name: 'ミュート' })
+    .boundingBox();
+  expect(messageBox!.x + messageBox!.width).toBeLessThanOrEqual(muteBox!.x);
 });
