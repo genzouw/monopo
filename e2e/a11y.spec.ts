@@ -7,13 +7,19 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 // PlayerPanel のプレイヤーの表示。CSS Modules が付けるハッシュを避けて、元のクラス名の部分で照合する
 const PLAYER_CHIP = 'button[class*="_playerChip_"]';
 
-/** 表示中の画面を axe-core で検査し、WCAG 違反がないことを確かめる。 */
-async function expectNoWcagViolations(page: Page): Promise<void> {
+/** 表示中の画面を axe-core で検査し、WCAG 違反がないことを確かめる。rule を渡すと、そのルールだけを検査する。 */
+async function expectNoWcagViolations(
+  page: Page,
+  rule?: string,
+): Promise<void> {
   // ダイアログの表示アニメーション中は文字色が薄く計算されるため、終わるのを待つ
   await page.evaluate(() =>
     Promise.all(document.getAnimations().map((a) => a.finished)),
   );
-  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  const builder = new AxeBuilder({ page });
+  const results = await (
+    rule ? builder.withRules(rule) : builder.withTags(WCAG_TAGS)
+  ).analyze();
 
   // プレイヤーの表示（PlayerPanel）は、見えている「$1,500」と aria-label の「1,500ドル」が
   // 一致しない。読み上げの文言を決めるまで、この要素のこのルールだけを除く (#1090)
@@ -44,6 +50,26 @@ test('起動直後の画面に WCAG 2.1 A/AA 違反がない', async ({ page }) 
   // 描画前に解析すると空の DOM を検査してしまうため、#root の描画を待つ
   await expect(page.locator('#root')).not.toBeEmpty();
   await expectNoWcagViolations(page);
+});
+
+// 人数の増減ボタンの文字は、aria-hidden で隠した記号のため、axe-core はコントラストを判定しない。
+// 判定させるため、aria-hidden を外し、文字をかなに置き換えてから検査する
+test('人数を増やすボタンの文字と背景のコントラストが足りる', async ({
+  page,
+}) => {
+  await page.goto('./');
+  const button = page.getByRole('button', { name: 'プレイヤーを増やす' });
+  await button.locator('span').evaluate((el) => {
+    el.removeAttribute('aria-hidden');
+    el.textContent = 'あ';
+  });
+  const { passes } = await new AxeBuilder({ page })
+    .include('button[aria-label="プレイヤーを増やす"]')
+    .withRules('color-contrast')
+    .analyze();
+
+  // 1 文字の要素のコントラスト不足は、違反でなく判定の保留になるため、合格したことを確かめる
+  expect(passes.map((p) => p.id)).toEqual(['color-contrast']);
 });
 
 // ready は、目的の画面が開いたことを確かめるための要素
@@ -81,5 +107,36 @@ for (const { name, file, ready } of [
       page.getByRole(ready.role, { name: ready.name }),
     ).toBeVisible();
     await expectNoWcagViolations(page);
+  });
+}
+
+// 盤面から開くダイアログ。物件を持つ手番のプレイヤーで開き、金額や売却のボタンを表示させる。
+// 取引の作成の物件ボタンに名前と表示の不一致が残るため、コントラストだけを検査する
+for (const { name, open, ready } of [
+  {
+    name: '取引の作成',
+    open: ['🤝 こうかん', '🎩 はなこ'],
+    ready: '🎩 はなことこうかん',
+  },
+  {
+    name: '物件の売却',
+    open: ['🏷️ 売りだし'],
+    ready: '🏷️ 物件を売りだす',
+  },
+]) {
+  test(`${name}の画面にコントラスト不足がない`, async ({ page }) => {
+    const save = JSON.parse(
+      readFileSync(`${FIXTURES}/save-midgame-trade.json`, 'utf8'),
+    ) as Record<string, unknown>;
+    await page.addInitScript(
+      (s) => localStorage.setItem('monopo-save', s),
+      JSON.stringify({ ...save, turnPhase: 'roll', trade: null }),
+    );
+    await page.goto('./');
+    for (const button of ['つづきからあそぶ', ...open]) {
+      await page.getByRole('button', { name: button, exact: true }).click();
+    }
+    await expect(page.getByRole('dialog', { name: ready })).toBeVisible();
+    await expectNoWcagViolations(page, 'color-contrast');
   });
 }
