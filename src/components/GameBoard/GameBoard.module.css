@@ -143,6 +143,11 @@
     position: sticky;
     top: 0;
   }
+  /* 右の列が狭いため左右の余白を詰め、主要ボタンの文言が語の途中で折り返さないようにする */
+  .primaryAction button {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
   .message {
     /* 右上の音声ボタンと重ならないように空ける */
     margin-right: 56px;

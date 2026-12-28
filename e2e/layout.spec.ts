@@ -11,7 +11,9 @@ for (const { name, viewport } of [
   { name: '横向き', viewport: { width: 734, height: 343 } },
   { name: '小さい横向き', viewport: { width: 568, height: 320 } },
 ]) {
-  test(`${name}の画面で盤面のマスが 24px 以上ある`, async ({ page }) => {
+  test(`${name}の画面で盤面のマスが 24px 以上あり、主要ボタンが 1 行になる`, async ({
+    page,
+  }) => {
     await page.setViewportSize(viewport);
     await page.addInitScript(
       (s) => localStorage.setItem('monopo-save', s),
@@ -35,5 +37,16 @@ for (const { name, viewport } of [
       ),
     );
     expect(minSide).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+
+    // 主要ボタンの文言が語の途中で折り返すと、子どもが読みにくくなる
+    const lineCount = await page
+      .getByRole('button', { name: /さいころをふる/ })
+      .evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return new Set(Array.from(range.getClientRects(), (r) => r.bottom))
+          .size;
+      });
+    expect(lineCount).toBe(1);
   });
 }
