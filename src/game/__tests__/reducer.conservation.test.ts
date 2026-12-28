@@ -265,3 +265,69 @@ describe.skipIf(import.meta.env.STRYKER_MUTATOR_WORKER !== undefined)(
     }, 90_000);
   },
 );
+
+/** 起こるはずのルールと、起きたことを見分ける条件 */
+const RULES: Record<string, (state: GameState) => boolean> = {
+  保険ありの火災: (s) => s.message.includes('保険で$'),
+  保険なしの火災: (s) => s.message.includes('保険なしでスクラップ'),
+  保険料の徴収: (s) => /の保険料\$\d+を徴収/.test(s.message),
+  'VC の大成功': (s) => s.message.includes('大成功（10倍）'),
+  'ESG の配当': (s) => s.message.includes('ESG投資の配当金'),
+  強制的な買い取り: (s) => s.message.includes('ばいがいしたよ'),
+};
+
+// 多くのミュータントで走ることになるため、Stryker では対象から外す
+describe.skipIf(import.meta.env.STRYKER_MUTATOR_WORKER !== undefined)(
+  'ルールの発生',
+  () => {
+    it('一覧のルールが、ランダムに進めたゲームのどこかで起きる', async () => {
+      const occurred = new Set<string>();
+      await fc.assert(
+        fc.property(
+          fc.integer({ min: 0, max: 0xffffffff }),
+          fc.integer({ min: MIN_PLAYERS, max: MAX_PLAYERS }),
+          fc.array(step, { minLength: 300, maxLength: 600 }),
+          (seed, count, steps) => {
+            const next = randomModule.mulberry32(seed);
+            vi.spyOn(randomModule, 'getSecureRandomInt').mockImplementation(
+              (min, max) => min + Math.floor(next() * (max - min + 1)),
+            );
+            vi.spyOn(randomModule, 'getSecureRandom').mockImplementation(next);
+            let state = gameReducer(createInitialGameState(), {
+              type: 'START_GAME',
+              playerNames: TOKENS.slice(0, count).map((_, i) => `P${i + 1}`),
+              playerTokens: TOKENS.slice(0, count),
+              features: {
+                stocks: true,
+                insurance: true,
+                loan: true,
+                altAssets: true,
+                macroEconomy: true,
+                creditScore: true,
+                progressiveTax: true,
+                behavioralBias: true,
+              },
+            });
+            for (const s of steps) {
+              if (state.phase !== 'playing') break;
+              // 寄付は画面から行えないため、寄付でしか起きないルールを数えないように除く
+              const actions = availableActions(state, s).filter(
+                (a) => a.type !== 'DONATE',
+              );
+              state = gameReducer(state, actions[s.pick % actions.length]!);
+              for (const [name, hasOccurred] of Object.entries(RULES)) {
+                if (hasOccurred(state)) occurred.add(name);
+              }
+            }
+            vi.restoreAllMocks();
+          },
+        ),
+        // 発生の有無をコミットだけで決めるため、環境変数に関わらずシードと回数を固定する
+        { seed: 42, numRuns: 300 },
+      );
+      expect(Object.keys(RULES).filter((name) => !occurred.has(name))).toEqual(
+        [],
+      );
+    }, 60_000);
+  },
+);
