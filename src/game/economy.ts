@@ -33,7 +33,7 @@ export const PRICE_DELTA_PER_SHARE = 5;
 export const STOCK_MIN_PRICE = 10;
 
 // 家・ホテル建設による株価ブースト: 物件価値向上 = そのエリアの株価上昇
-// （売却時は下降）。子供向けメタファー: 「家をたてたら、おうえんカードが人気に！」
+// （売却時は下降）。手番の終わりに反映する。子供向けメタファー: 「家をたてたら、おうえんカードが人気に！」
 export const HOUSE_PRICE_BOOST = 15;
 
 // 既存のすべての ColorGroup を列挙（types.ts と一致）
@@ -85,12 +85,63 @@ export function getStockHoldingRatio(
 
 // 株価変動: 現在価格に金額デルタを加算し、下限 STOCK_MIN_PRICE でクランプする純粋関数。
 // 売買ブーストには `sharesDelta * PRICE_DELTA_PER_SHARE` を、
-// 家・ホテル建設ブーストには `±HOUSE_PRICE_BOOST` を呼び出し側で事前計算して渡す。
+// 家・ホテル建設ブーストには、その手番の `±HOUSE_PRICE_BOOST` の合計を渡す。
 export function calculateNextPrice(
   currentPrice: number,
   priceDelta: number,
 ): number {
   return Math.max(currentPrice + priceDelta, STOCK_MIN_PRICE);
+}
+
+/**
+ * 家・ホテルの建設・売却による値動きを、手番の終わりまで保留する。
+ * すぐ株価へ反映すると、同じ手番の株の売買と組み合わせて所持金を増やせる。
+ * @param stockMarket 現在の株式市場
+ * @param color 建設・売却した物件のカラーグループ
+ * @param delta 株価の変化額（建設は正、売却は負）
+ * @returns 値動きを保留に加えた市場。対象の市場が無ければ元のまま
+ */
+export function addPendingHouseBoost(
+  stockMarket: GameState['stockMarket'],
+  color: ColorGroup,
+  delta: number,
+): GameState['stockMarket'] {
+  const market = stockMarket?.[color];
+  if (!market) return stockMarket;
+  return {
+    ...stockMarket,
+    [color]: {
+      ...market,
+      pendingHouseBoost: (market.pendingHouseBoost ?? 0) + delta,
+    },
+  };
+}
+
+/**
+ * 保留していた家・ホテルの値動きを株価へ反映し、保留を空にする。
+ * @param stockMarket 現在の株式市場
+ * @returns 反映後の市場。保留が無ければ元のまま
+ */
+export function settleHouseBoosts(
+  stockMarket: GameState['stockMarket'],
+): GameState['stockMarket'] {
+  if (!stockMarket) return stockMarket;
+  let next = stockMarket;
+  for (const market of Object.values(stockMarket)) {
+    const { pendingHouseBoost, ...rest } = market;
+    if (pendingHouseBoost === undefined) continue;
+    next = {
+      ...next,
+      [market.color]: {
+        ...rest,
+        pricePerShare: calculateNextPrice(
+          market.pricePerShare,
+          pendingHouseBoost,
+        ),
+      },
+    };
+  }
+  return next;
 }
 
 // 景気を加味した実効株価を返す純粋関数。

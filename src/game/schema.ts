@@ -139,6 +139,8 @@ const ColorGroupStockSchema = v.object({
   pricePerShare: v.number(),
   totalShares: v.number(), // 発行株数（固定）
   bankShares: v.number(), // 銀行に残っている株（売れ残り）
+  // この手番の家の建設・売却による値動き。手番の終わりに pricePerShare へ反映する
+  pendingHouseBoost: v.optional(v.number()),
 });
 
 const CardActionSchema = v.variant('type', [
