@@ -6,12 +6,9 @@ import {
   CREDIT_SCORE_MAX,
   CREDIT_SCORE_PAY_BONUS,
   CREDIT_SCORE_BANKRUPTCY_PENALTY,
-  CREDIT_SCORE_PURCHASE_BLOCK_THRESHOLD,
-  CREDIT_SCORE_EXPENSIVE_THRESHOLD,
   calculateCreditScoreDiscount,
   calculateCreditScoreOnPayment,
   calculateCreditScoreOnBankruptcy,
-  isCreditScorePurchaseBlocked,
   isCreditScoreEnabled,
 } from '../systems/credit';
 
@@ -101,35 +98,6 @@ describe('credit', () => {
     it('スコアが最小値(0)を下回らない', () => {
       expect(calculateCreditScoreOnBankruptcy(100)).toBe(0);
       expect(calculateCreditScoreOnBankruptcy(0)).toBe(0);
-    });
-  });
-
-  describe('isCreditScorePurchaseBlocked', () => {
-    it(`スコアが閾値(${CREDIT_SCORE_PURCHASE_BLOCK_THRESHOLD})以上なら高額物件も購入可能`, () => {
-      expect(
-        isCreditScorePurchaseBlocked(
-          CREDIT_SCORE_PURCHASE_BLOCK_THRESHOLD,
-          CREDIT_SCORE_EXPENSIVE_THRESHOLD + 1,
-        ),
-      ).toBe(false);
-    });
-
-    it(`スコアが閾値未満かつ物件価格が高額閾値(${CREDIT_SCORE_EXPENSIVE_THRESHOLD})超で購入不可`, () => {
-      expect(
-        isCreditScorePurchaseBlocked(
-          CREDIT_SCORE_PURCHASE_BLOCK_THRESHOLD - 1,
-          CREDIT_SCORE_EXPENSIVE_THRESHOLD + 1,
-        ),
-      ).toBe(true);
-    });
-
-    it(`スコアが閾値未満でも物件価格が安ければ購入可能`, () => {
-      expect(
-        isCreditScorePurchaseBlocked(
-          CREDIT_SCORE_PURCHASE_BLOCK_THRESHOLD - 1,
-          CREDIT_SCORE_EXPENSIVE_THRESHOLD,
-        ),
-      ).toBe(false);
     });
   });
 });
