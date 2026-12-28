@@ -8,7 +8,7 @@ export const CREDIT_SCORE_INITIAL = 500;
 export const CREDIT_SCORE_MIN = 0;
 export const CREDIT_SCORE_MAX = 850;
 
-// 支払い完了（家賃・罰金）でスコア加算
+// GO を通るたびにスコア加算
 export const CREDIT_SCORE_PAY_BONUS = 10;
 
 // 破産でスコア減算
@@ -42,7 +42,7 @@ export function calculateCreditScoreDiscount(score: number): number {
 }
 
 /**
- * 支払い完了時の新しい信用スコアを返す。
+ * GO を通ったときの新しい信用スコアを返す。
  * CREDIT_SCORE_PAY_BONUS を加算し、CREDIT_SCORE_MAX でクランプする。
  *
  * @param currentScore 現在の信用スコア。
