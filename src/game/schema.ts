@@ -16,6 +16,8 @@ export const MAX_PLAYERS = 4;
 export const MAX_NAME_LENGTH = 20;
 // 名前バリデーション: サロゲートペア分解前のコードユニット長の上限係数（DoS 安全マージン）
 export const RAW_LENGTH_LIMIT_MULTIPLIER = 10;
+// エリア株の 1 銘柄あたりの発行株数（economy.ts が再 export する）
+export const STOCK_TOTAL_SHARES = 100;
 
 /** 制御文字（U+0000-001F, U+007F）を含まないこと。 */
 // eslint-disable-next-line no-control-regex
@@ -83,7 +85,18 @@ const PlayerSchema = v.object({
   getOutOfJailCards: v.number(),
   isBankrupt: v.boolean(),
   // P1 拡張: 持株（color → 持株数）。featureFlags.stocks が無効のときは undefined
-  stocks: v.optional(v.record(ColorGroupSchema, v.number())),
+  // 持株数は受取額を 1 株ずつ積み上げるループの回数になるため、発行株数を超える値は受け付けない
+  stocks: v.optional(
+    v.record(
+      ColorGroupSchema,
+      v.pipe(
+        v.number(),
+        v.integer(),
+        v.minValue(0),
+        v.maxValue(STOCK_TOTAL_SHARES),
+      ),
+    ),
+  ),
   // P3 拡張: 新アセットクラス（features.altAssets が有効なときのみ意味を持つ）
   cryptoHolding: v.optional(CryptoHoldingSchema),
   vcInvestments: v.optional(v.array(VCInvestmentSchema)),
