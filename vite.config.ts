@@ -19,6 +19,8 @@ export default defineConfig(({ command }) => ({
         }
       : null,
   ],
+  // 不具合報告に載る本番ビルドの位置を、元のソースの行に戻すために出力する
+  build: { sourcemap: true },
   test: {
     globals: true,
     environment: 'jsdom',
