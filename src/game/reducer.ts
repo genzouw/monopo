@@ -2452,8 +2452,14 @@ function applyStockTrade(
 }
 
 // ── P1 ヘルパー: 家・ホテル建設/売却による株価ブースト ──
-// delta > 0: 建設で株価上昇、delta < 0: 売却で株価下降。株価への反映は advanceTurn で行う。
-// stocks 機能 OFF または対象色の市場が未初期化なら何もしない（既存挙動互換）。
+/**
+ * 家・ホテルの建設・売却による値動きを保留に加える。株価への反映は advanceTurn で行う。
+ * stocks 機能 OFF または対象色の市場が未初期化なら何もしない（既存挙動互換）。
+ * @param state 現在のゲーム状態
+ * @param color 建設・売却した物件のカラーグループ
+ * @param delta 株価の変化額（建設は正、売却は負）
+ * @returns 値動きを保留に加えた状態。何もしない場合は元のまま
+ */
 function applyHousePriceBoost(
   state: GameState,
   color: ColorGroup | undefined,
