@@ -95,8 +95,9 @@ for (const { name, file, ready } of [
 }
 
 // 盤面から開くダイアログ。物件を持つ手番のプレイヤーで開き、金額や売却のボタンを表示させる。
+// text を指定した画面は、その文字が表示され、検査の対象に入ることも確かめる。
 // rule を指定した画面はそのルールだけを、指定しない画面は WCAG 2.1 A/AA の全ルールを検査する
-for (const { name, open, ready, rule } of [
+for (const { name, open, ready, text, inJail = false, rule } of [
   {
     name: '取引の作成',
     open: ['🤝 こうかん', '🎩 はなこ'],
@@ -109,21 +110,43 @@ for (const { name, open, ready, rule } of [
     open: ['🏷️ 売りだし'],
     ready: '🏷️ 物件を売りだす',
   },
+  {
+    name: '保険',
+    open: ['🔥 ほけん'],
+    ready: '🔥 ほけん（火災にそなえる）',
+    text: '✅ 加入中',
+  },
+  {
+    name: '刑務所',
+    // 手番のプレイヤーが刑務所にいると、再開した直後に開く
+    open: [],
+    ready: '🔒 刑務所にいるよ',
+    text: 'しゃくほうカードを 1まいもってるよ！',
+    inJail: true,
+  },
 ]) {
   const target = rule ? 'コントラスト不足' : ' WCAG 2.1 A/AA 違反';
   test(`${name}の画面に${target}がない`, async ({ page }) => {
     const save = JSON.parse(
       readFileSync(`${FIXTURES}/save-midgame-trade.json`, 'utf8'),
-    ) as Record<string, unknown>;
+    ) as { players: object[] };
+    const [current, ...others] = save.players;
     await page.addInitScript(
       (s) => localStorage.setItem('monopo-save', s),
-      JSON.stringify({ ...save, turnPhase: 'roll', trade: null }),
+      JSON.stringify({
+        ...save,
+        players: [{ ...current, inJail }, ...others],
+        turnPhase: 'roll',
+        trade: null,
+      }),
     );
     await page.goto('./');
     for (const button of ['つづきからあそぶ', ...open]) {
       await page.getByRole('button', { name: button, exact: true }).click();
     }
-    await expect(page.getByRole('dialog', { name: ready })).toBeVisible();
+    const dialog = page.getByRole('dialog', { name: ready });
+    await expect(dialog).toBeVisible();
+    if (text) await expect(dialog.getByText(text).first()).toBeVisible();
     await expectNoWcagViolations(page, rule);
   });
 }
