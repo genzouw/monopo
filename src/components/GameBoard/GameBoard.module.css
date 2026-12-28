@@ -124,3 +124,27 @@
   outline-offset: 2px;
   opacity: 1;
 }
+
+/* 横向きのスマートフォンでは縦に積むと盤面の高さが残らないため、盤面を左、操作を右に並べる */
+@media (orientation: landscape) and (max-height: 500px) {
+  .gameBoard {
+    /* 正方形に近い画面でも操作欄の幅が残るように、盤面を画面幅の 6 割までにする */
+    --board-size: min(100dvh, 60vw);
+    display: grid;
+    grid-template-columns: var(--board-size) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    overflow-y: auto;
+  }
+  .boardSection {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    height: var(--board-size);
+    /* 操作欄がはみ出してスクロールしても、盤面を画面内に残す */
+    position: sticky;
+    top: 0;
+  }
+  .message {
+    /* 右上の音声ボタンと重ならないように空ける */
+    margin-right: 56px;
+  }
+}
