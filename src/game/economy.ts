@@ -18,10 +18,12 @@ import {
   isBehavioralBiasActive,
   isBubbleEffective,
 } from './systems/behavioralBias';
+import { STOCK_TOTAL_SHARES } from './schema';
+
+export { STOCK_TOTAL_SHARES };
 
 // TODO: balance review — マジックナンバーは将来のバランス調整で見直す
 export const STOCK_INITIAL_PRICE = 100;
-export const STOCK_TOTAL_SHARES = 100;
 export const DIVIDEND_RATE_PCT = 10; // 家賃の 10% を株主に配当
 
 // 株価は需要供給モデル: 1株売買ごとに価格を ±PRICE_DELTA_PER_SHARE 変動させる
