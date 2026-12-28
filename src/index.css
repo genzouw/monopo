@@ -9,6 +9,7 @@
   /* 主色の背景に載せる文字色。#ff6b6b 上で約5.73:1 のコントラスト比を確保し、4.5:1基準を満たす。
      副色 (--color-secondary) の背景でも使い、#4ecdc4 上で約8.22:1 */
   --color-on-primary: #222222;
+  /* 背景・枠線・装飾用の副色。文字色には使わない（#ffffff 上で約1.93:1 のため） */
   --color-secondary: #4ecdc4;
   --color-accent: #ffe66d;
   --color-text: #2c3e50;
@@ -17,7 +18,9 @@
   --color-text-light: #5f6b6d;
   --color-white: #ffffff;
   --color-bg-card: #f5f5f5;
-  --color-danger: #e74c3c;
+  /* 危険・エラーの色。文字色と、白文字を載せる背景の両方に使う。#ffffff と約5.44:1、
+     #f8f8f8 と約5.12:1、--color-danger-bg と約4.91:1 のコントラスト比を確保し、4.5:1基準を満たす */
+  --color-danger: #c0392b;
   --color-danger-bg: #fff0f0;
   --color-success: #2ecc71;
   /* フォーカスインジケーター専用色。#ffffff上で約3.82:1、#f8f8f8上で約3.60:1のコントラスト比を確保し、
