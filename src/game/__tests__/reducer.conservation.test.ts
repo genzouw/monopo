@@ -322,8 +322,9 @@ describe.skipIf(import.meta.env.STRYKER_MUTATOR_WORKER !== undefined)(
             vi.restoreAllMocks();
           },
         ),
-        // 発生の有無をコミットだけで決めるため、環境変数に関わらずシードと回数を固定する
-        { seed: 42, numRuns: 300 },
+        // 発生の有無をコミットだけで決めるため、環境変数に関わらずシードと回数を固定する。
+        // 操作列が長く縮小に時間がかかるため、縮小せずに最初の反例を出す
+        { seed: 42, numRuns: 300, endOnFailure: true },
       );
       expect(Object.keys(RULES).filter((name) => !occurred.has(name))).toEqual(
         [],
