@@ -4,7 +4,6 @@ import { getOwnerBg } from '../common/playerColors';
 import styles from './PlayerPanel.module.css';
 
 const LABEL_LOAN_BALANCE = 'ローン残高';
-const UNIT_CURRENCY = 'ドル';
 const DISABLED_REASON_TEXT =
   '他のプレイヤーの操作中や処理中は詳細を見られません';
 
@@ -58,20 +57,25 @@ const MemoizedPlayerChip = memo(function MemoizedPlayerChip({
   const playerDescriptionId = useId();
   // `onPlayerClick` が渡されていない場合に加え、他プレイヤーの操作・処理中（`disabled`）も無効理由の対象とする。
   const isDisabled = disabled || !onPlayerClick;
+  const moneyAmount = player.money.toLocaleString();
+  const loanAmount = String(player.loanBalance);
+  const loanText = `$${loanAmount}`;
   return (
     <div className={styles.playerChipContainer}>
       <button
         type="button"
+        // 名前には、見えている文字を同じ表記・同じ順で入れる（WCAG 2.5.3）。
+        // 間に挟む項目名は丸括弧で囲む。axe-core は丸括弧の中を除いて照合する
         aria-label={
-          `${player.token} ${player.name} 所持金 ${player.money.toLocaleString()}ドル` +
-          (player.inJail ? ' 刑務所に入っています' : '') +
-          (player.isBankrupt ? ' 破産しています' : '') +
+          `${player.token} ${player.name} 所持金 $${moneyAmount}` +
           (player.creditScore !== undefined
-            ? ` 信用スコア ${player.creditScore}`
+            ? ` (信用スコア) ${player.creditScore}`
             : '') +
           ((player.loanBalance ?? 0) > 0
-            ? ` ${LABEL_LOAN_BALANCE} ${player.loanBalance?.toLocaleString()}${UNIT_CURRENCY}`
+            ? ` (${LABEL_LOAN_BALANCE}) ${loanText}`
             : '') +
+          (player.inJail ? ' 刑務所に入っています' : '') +
+          (player.isBankrupt ? ' 破産しています' : '') +
           (onPlayerClick ? ' 詳細を見る' : '')
         }
         aria-current={isActive ? 'true' : 'false'}
@@ -95,7 +99,8 @@ const MemoizedPlayerChip = memo(function MemoizedPlayerChip({
         style={{ background: getOwnerBg(player.id) }}
       >
         <span aria-hidden="true">{player.token}</span>
-        <span aria-hidden="true">${player.money.toLocaleString()}</span>
+        {/* "$" と数値は別のテキストノードにする。結合すると描画がわずかに変わり、画像比較が落ちる */}
+        <span aria-hidden="true">${moneyAmount}</span>
         {player.creditScore !== undefined && (
           <span
             className={styles.jailBadge}
@@ -110,10 +115,10 @@ const MemoizedPlayerChip = memo(function MemoizedPlayerChip({
             className={styles.jailBadge}
             aria-hidden="true"
             title={
-              isDisabled ? undefined : `ローン残高: $${player.loanBalance}`
+              isDisabled ? undefined : `${LABEL_LOAN_BALANCE}: ${loanText}`
             }
           >
-            🏦${player.loanBalance}
+            🏦${loanAmount}
           </span>
         )}
         {player.inJail && (
