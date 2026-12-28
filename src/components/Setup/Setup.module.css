@@ -35,7 +35,7 @@
   border-radius: 50%;
   border: none;
   background: var(--color-secondary);
-  color: var(--color-white);
+  color: var(--color-on-primary);
   font: inherit;
   font-size: 24px;
   font-weight: 700;
