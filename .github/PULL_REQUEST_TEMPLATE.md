@@ -38,6 +38,7 @@
 
 - [ ] `bun run lint` がパスする
 - [ ] `bun run typecheck` がパスする
+- [ ] 画面の見た目や文言を変えた場合、`Visual (Playwright screenshots)` の結果を確認し、差分が意図どおりなら基準画像を更新した（手順は [README](https://github.com/genzouw/monopo/blob/main/README.md) の `test:e2e:visual` を参照）
 - [ ] 破壊的変更がある場合、README または docs を更新した
 - [ ] DB マイグレーションがある場合、ロールバック手順を確認した
 - [ ] secret / 個人情報を含むコードや設定が含まれていない
@@ -62,4 +63,4 @@
 - [ ] LLM プロバイダや従量課金 API のキー (`GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `TAVILY_API_KEY` 等) を GitHub Secrets へ追加していない
 - [ ] 追加した SaaS / GitHub App / Action は公開 OSS リポジトリで完全無料であり、その根拠 URL を本文に記載した（外部サービスを追加していない場合はチェック可）
 - [ ] リポジトリオーナーへ新規 Secret の登録を依頼していない
-- [ ] [`AGENTS.md`](../AGENTS.md) のポリシーに違反していないことを確認した
+- [ ] [`AGENTS.md`](https://github.com/genzouw/monopo/blob/main/AGENTS.md) のポリシーに違反していないことを確認した

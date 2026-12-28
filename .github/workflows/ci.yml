@@ -245,8 +245,10 @@ jobs:
       - name: Install Playwright Chromium
         run: bunx playwright install --with-deps chromium --only-shell
       - run: bun run build
-      - run: bun run test:e2e:visual
-      # HTML レポートに基準・実際・差分の画像が入る
+      - name: Compare screenshots
+        id: compare
+        run: bun run test:e2e:visual
+      # HTML レポートに基準・実際・差分の画像が入る。撮り直すとレポートが上書きされるため、先に保存する
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -254,6 +256,46 @@ jobs:
           name: playwright-visual-report
           path: playwright-report/
           retention-days: 7
+      # 差が許容範囲を超えた画像だけが書き換わる。ジョブは失敗のまま終わり、コミットは開発者が行う
+      - name: Retake screenshots
+        id: retake
+        if: failure() && steps.compare.outcome == 'failure'
+        run: |
+          bun run test:e2e:visual --update-snapshots
+          if [ -n "$(git status --porcelain -- e2e/visual.spec.ts-snapshots)" ]; then
+            echo 'changed=true' >>"$GITHUB_OUTPUT"
+          fi
+      - name: Upload retaken screenshots
+        id: upload
+        if: failure() && steps.retake.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: e2e/visual.spec.ts-snapshots/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Show how to update screenshots
+        if: failure() && steps.upload.outcome == 'success'
+        run: |
+          {
+            echo '## 画面の見た目が基準画像と異なります'
+            echo
+            echo '撮り直すと変わる画像:'
+            echo
+            echo '```text'
+            git status --porcelain -- e2e/visual.spec.ts-snapshots
+            echo '```'
+            echo
+            echo '1. Artifact「playwright-visual-report」の index.html を開き、差分が意図した変更だけであることを確認する。意図しない差分があれば、画像を更新せずにコードを直す'
+            echo '2. 意図した変更だけであれば、PR のブランチで次を実行し、画像をコミットする'
+            echo
+            echo '```bash'
+            # gh run download は既存のファイルを上書きできない
+            echo 'rm e2e/visual.spec.ts-snapshots/*.png'
+            echo "gh run download $GITHUB_RUN_ID --repo $GITHUB_REPOSITORY --name screenshots --dir e2e/visual.spec.ts-snapshots"
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+          echo '::error title=基準画像との差::差分が意図した変更なら基準画像の更新が必要です。手順はこの実行の Summary を参照してください'
 
   knip:
     name: Knip (unused code)
