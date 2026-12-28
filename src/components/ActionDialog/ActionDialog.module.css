@@ -162,7 +162,7 @@
 }
 .tradePropertyPrice {
   font-size: 11px;
-  color: #888;
+  color: var(--color-text-light);
 }
 .tradePropertyChipSelected {
   border-color: var(--color-primary);
@@ -204,7 +204,7 @@
 }
 .moneyQuickButton {
   border: 2px solid var(--color-secondary);
-  color: var(--color-secondary);
+  color: var(--color-text);
 }
 .moneyQuickButtonClear {
   border: 2px solid #e0e0e0;
