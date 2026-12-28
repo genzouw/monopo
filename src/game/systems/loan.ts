@@ -11,7 +11,7 @@ import type {
   Player,
 } from '../types';
 import { calculateTotalAssets } from '../rules';
-import { getEffectiveStockPrice } from '../economy';
+import { calculateStockSellProceeds } from '../economy';
 import {
   CREDIT_SCORE_INITIAL,
   calculateCreditScoreDiscount,
@@ -194,14 +194,17 @@ export function liquidateNonPropertyAssets(
     updated = { ...updated, vcInvestments: undefined };
   }
 
-  // ③ 株式（現在の景気を加味した実効株価で換金）
+  // ③ 株式（手で全部売ったときと同じ受取額で換金）
   // 売り側の価格（side='sell'）のため、バブル乗数は掛けない（買い価格だけが割高になる）。
   if (updated.stocks && stockMarket) {
     for (const [color, shares] of Object.entries(updated.stocks)) {
       const market = stockMarket[color as ColorGroup];
       if (market && shares > 0) {
-        proceeds +=
-          getEffectiveStockPrice(market.pricePerShare, economyStatus) * shares;
+        proceeds += calculateStockSellProceeds(
+          market.pricePerShare,
+          shares,
+          economyStatus,
+        );
       }
     }
     updated = { ...updated, stocks: undefined };
