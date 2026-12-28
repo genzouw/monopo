@@ -111,12 +111,14 @@ for (const { name, file, ready } of [
 }
 
 // 盤面から開くダイアログ。物件を持つ手番のプレイヤーで開き、金額や売却のボタンを表示させる。
-// 取引の作成の物件ボタンに名前と表示の不一致が残るため、コントラストだけを検査する
-for (const { name, open, ready } of [
+// rule を指定した画面はそのルールだけを、指定しない画面は WCAG 2.1 A/AA の全ルールを検査する
+for (const { name, open, ready, rule } of [
   {
     name: '取引の作成',
     open: ['🤝 こうかん', '🎩 はなこ'],
     ready: '🎩 はなことこうかん',
+    // 物件ボタンの見えている価格が aria-label と一致しないため、コントラストに限る (#1111)
+    rule: 'color-contrast',
   },
   {
     name: '物件の売却',
@@ -124,7 +126,8 @@ for (const { name, open, ready } of [
     ready: '🏷️ 物件を売りだす',
   },
 ]) {
-  test(`${name}の画面にコントラスト不足がない`, async ({ page }) => {
+  const target = rule ? 'コントラスト不足' : ' WCAG 2.1 A/AA 違反';
+  test(`${name}の画面に${target}がない`, async ({ page }) => {
     const save = JSON.parse(
       readFileSync(`${FIXTURES}/save-midgame-trade.json`, 'utf8'),
     ) as Record<string, unknown>;
@@ -137,6 +140,6 @@ for (const { name, open, ready } of [
       await page.getByRole('button', { name: button, exact: true }).click();
     }
     await expect(page.getByRole('dialog', { name: ready })).toBeVisible();
-    await expectNoWcagViolations(page, 'color-contrast');
+    await expectNoWcagViolations(page, rule);
   });
 }
