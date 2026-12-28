@@ -4,8 +4,6 @@ import { test, expect, type Page } from '@playwright/test';
 
 // 検査対象は WCAG 2.1 の A / AA 相当のルールに限る
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
-// PlayerPanel のプレイヤーの表示。CSS Modules が付けるハッシュを避けて、元のクラス名の部分で照合する
-const PLAYER_CHIP = 'button[class*="_playerChip_"]';
 
 /** 表示中の画面を axe-core で検査し、WCAG 違反がないことを確かめる。rule を渡すと、そのルールだけを検査する。 */
 async function expectNoWcagViolations(
@@ -17,31 +15,22 @@ async function expectNoWcagViolations(
     Promise.all(document.getAnimations().map((a) => a.finished)),
   );
   const builder = new AxeBuilder({ page });
-  const results = await (
+  const { violations } = await (
     rule ? builder.withRules(rule) : builder.withTags(WCAG_TAGS)
   ).analyze();
-
-  // プレイヤーの表示（PlayerPanel）は、見えている「$1,500」と aria-label の「1,500ドル」が
-  // 一致しない。読み上げの文言を決めるまで、この要素のこのルールだけを除く (#1090)
-  const violations: typeof results.violations = [];
-  for (const v of results.violations) {
-    const nodes: typeof v.nodes = [];
-    for (const n of v.nodes) {
-      const excluded =
-        v.id === 'label-content-name-mismatch' &&
-        (await page
-          .locator(String(n.target[0]))
-          .evaluate((el, s) => el.matches(s), PLAYER_CHIP));
-      if (!excluded) nodes.push(n);
-    }
-    if (nodes.length > 0) violations.push({ ...v, nodes });
-  }
 
   // 失敗時は違反ルール ID と件数を一覧で示し、詳細はメッセージに JSON で出す
   expect(
     violations.map((v) => `${v.id} (${v.nodes.length} node(s))`),
     JSON.stringify(violations, null, 2),
   ).toEqual([]);
+}
+
+/** 保存データを読み込ませて、ゲームを途中から再開する。 */
+async function resumeGame(page: Page, save: string): Promise<void> {
+  await page.addInitScript((s) => localStorage.setItem('monopo-save', s), save);
+  await page.goto('./');
+  await page.getByRole('button', { name: 'つづきからあそぶ' }).click();
 }
 
 test('起動直後の画面に WCAG 2.1 A/AA 違反がない', async ({ page }) => {
@@ -97,12 +86,7 @@ for (const { name, file, ready } of [
   },
 ] as const) {
   test(`${name}の画面に WCAG 2.1 A/AA 違反がない`, async ({ page }) => {
-    await page.addInitScript(
-      (s) => localStorage.setItem('monopo-save', s),
-      readFileSync(file, 'utf8'),
-    );
-    await page.goto('./');
-    await page.getByRole('button', { name: 'つづきからあそぶ' }).click();
+    await resumeGame(page, readFileSync(file, 'utf8'));
     await expect(
       page.getByRole(ready.role, { name: ready.name }),
     ).toBeVisible();
@@ -143,3 +127,26 @@ for (const { name, open, ready, rule } of [
     await expectNoWcagViolations(page, rule);
   });
 }
+
+// 表示と名前で桁区切りの有無がずれないことを、4 桁のローン残高で確かめる
+test('4 桁のローン残高がある盤面に WCAG 2.1 A/AA 違反がない', async ({
+  page,
+}) => {
+  const save = JSON.parse(
+    readFileSync('e2e/fixtures/save-board.json', 'utf8'),
+  ) as { players: { loanBalance?: number }[] };
+  await resumeGame(
+    page,
+    JSON.stringify({
+      ...save,
+      players: save.players.map((p) => ({ ...p, loanBalance: 1200 })),
+    }),
+  );
+  await expect(
+    page.getByRole('button', {
+      name: '🚗 たろう 所持金 $1,500 (信用スコア) 500 (ローン残高) $1200 詳細を見る',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expectNoWcagViolations(page);
+});

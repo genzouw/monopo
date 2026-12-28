@@ -197,6 +197,37 @@ describe('saveGame / loadGame', () => {
       },
     );
 
+    /**
+     * 先頭プレイヤーの brown の持株数を、JSON の字面のまま書き換えて保存する。
+     * `1e309` は `JSON.stringify` で書けないため、文字列を差し替える。
+     *
+     * @param literal - 持株数に置く JSON の数値リテラル
+     */
+    const saveWithShares = (literal: string) => {
+      const state = createPlayingState();
+      const players = [
+        { ...state.players[0], stocks: { brown: 'SHARES' } },
+        state.players[1],
+      ];
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ ...state, players }).replace('"SHARES"', literal),
+      );
+    };
+
+    it.each(['1e309', '101', '-1', '1.5'])(
+      '持株数が %s の保存データは null を返す',
+      (literal) => {
+        saveWithShares(literal);
+        expect(loadGame()).toBeNull();
+      },
+    );
+
+    it.each([0, 100])('持株数が %s の保存データは復元できる', (shares) => {
+      saveWithShares(String(shares));
+      expect(loadGame()?.players[0]?.stocks).toEqual({ brown: shares });
+    });
+
     it('money が数値でない保存データは null を返す', () => {
       const state = createPlayingState();
       const players = [
