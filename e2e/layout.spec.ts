@@ -65,6 +65,12 @@ for (const { name, viewport, insets } of [
     insets: { top: 0, left: 0, right: 0, bottom: 34 },
   },
   {
+    // 盤面のマスが下限の 24px に近づく、高さに余裕が無い画面
+    name: '低い縦向き',
+    viewport: { width: 393, height: 659 },
+    insets: { top: 0, left: 0, right: 0, bottom: 34 },
+  },
+  {
     name: '横向き',
     viewport: { width: 812, height: 325 },
     insets: { top: 0, left: 50, right: 50, bottom: 21 },

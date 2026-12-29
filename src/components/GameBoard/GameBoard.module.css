@@ -127,6 +127,13 @@
   opacity: 1;
 }
 
+/* 高さに余裕が無い縦向きでは、下側の safe area を避けた分だけ盤面が縮むため、操作欄の上の余白を詰めて取り戻す */
+@media (orientation: portrait) and (max-height: 700px) {
+  .actions {
+    padding-top: 4px;
+  }
+}
+
 /* 横向きのスマートフォンでは縦に積むと盤面の高さが残らないため、盤面を左、操作を右に並べる */
 @media (orientation: landscape) and (max-height: 500px) {
   .gameBoard {
