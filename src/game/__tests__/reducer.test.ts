@@ -422,9 +422,10 @@ describe('手放した株の銀行への返却', () => {
   }
 
   it.each([
-    ['自動換金したあとに破産する', true],
-    ['換金せずに破産する', false],
-  ])('%sとき、株は一度だけ銀行に戻る', (_, loan) => {
+    // 換金は 4 枚の売却として株価を $5 ずつ下げる。代金を払わない破産では下げない
+    { name: '自動換金したあとの破産', loan: true, price: 80 },
+    { name: '換金しない破産', loan: false, price: 100 },
+  ])('$name でも、株は一度だけ銀行に戻る', ({ loan, price }) => {
     const state = indebtedHolder(loan);
 
     const next = gameReducer(state, { type: 'OPEN_STOCK_DIALOG' });
@@ -433,7 +434,7 @@ describe('手放した株の銀行への返却', () => {
     expect(next.players[0]!.isBankrupt).toBe(true);
     expect(next.players[0]!.stocks?.brown ?? 0).toBe(0);
     expect(brown.bankShares).toBe(brown.totalShares);
-    expect(brown.pricePerShare).toBe(state.stockMarket!.brown!.pricePerShare);
+    expect(brown.pricePerShare).toBe(price);
   });
 
   it('自動換金で借金を返せたときも、株は銀行に戻る', () => {
