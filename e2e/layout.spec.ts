@@ -57,66 +57,81 @@ for (const { name, viewport } of [
   });
 }
 
-test('横向きの画面で盤面とボタンがホームインジケーターの領域と重ならない', async ({
-  page,
-  browserName,
-}) => {
-  test.skip(
-    browserName !== 'chromium',
-    'safe area の再現に Chromium の CDP を使うため',
-  );
-  // ホームインジケーターのある iPhone を横向きにしたときの値（CSS ピクセル）
-  const viewport = { width: 812, height: 325 };
-  const insets = { top: 0, left: 50, right: 50, bottom: 21 };
-  const safeBottom = viewport.height - insets.bottom;
+// ホームインジケーターのある iPhone の値（CSS ピクセル）
+for (const { name, viewport, insets } of [
+  {
+    name: '縦向き',
+    viewport: { width: 393, height: 852 },
+    insets: { top: 0, left: 0, right: 0, bottom: 34 },
+  },
+  {
+    name: '横向き',
+    viewport: { width: 812, height: 325 },
+    insets: { top: 0, left: 50, right: 50, bottom: 21 },
+  },
+]) {
+  test(`${name}の画面で盤面とボタンがホームインジケーターの領域と重ならない`, async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'safe area の再現に Chromium の CDP を使うため',
+    );
+    const safeBottom = viewport.height - insets.bottom;
 
-  await page.setViewportSize(viewport);
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
-  await page.addInitScript(
-    (s) => localStorage.setItem('monopo-save', s),
-    readFileSync('e2e/fixtures/save-board.json', 'utf8'),
-  );
-  await page.goto('./');
-  await page.getByRole('button', { name: 'つづきからあそぶ' }).click();
+    await page.setViewportSize(viewport);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await page.addInitScript(
+      (s) => localStorage.setItem('monopo-save', s),
+      readFileSync('e2e/fixtures/save-board.json', 'utf8'),
+    );
+    await page.goto('./');
+    await page.getByRole('button', { name: 'つづきからあそぶ' }).click();
 
-  const spaces = page.locator(SPACE);
-  await expect(spaces).toHaveCount(40);
-  const rects = await spaces.evaluateAll((els) =>
-    els.map((el) => {
-      const { width, height, bottom } = el.getBoundingClientRect();
-      return { minSide: Math.min(width, height), bottom };
-    }),
-  );
-  expect(Math.max(...rects.map((r) => r.bottom))).toBeLessThanOrEqual(
-    safeBottom,
-  );
-  expect(Math.min(...rects.map((r) => r.minSide))).toBeGreaterThanOrEqual(
-    MIN_TARGET_PX,
-  );
+    const spaces = page.locator(SPACE);
+    await expect(spaces).toHaveCount(40);
+    const rects = await spaces.evaluateAll((els) =>
+      els.map((el) => {
+        const { width, height, bottom } = el.getBoundingClientRect();
+        return { minSide: Math.min(width, height), bottom };
+      }),
+    );
+    expect(Math.max(...rects.map((r) => r.bottom))).toBeLessThanOrEqual(
+      safeBottom,
+    );
+    expect(Math.min(...rects.map((r) => r.minSide))).toBeGreaterThanOrEqual(
+      MIN_TARGET_PX,
+    );
 
-  // 操作欄は、最後までスクロールしたときに一番下のボタンが重ならなければよい
-  const buttonBottoms = await page
-    .locator('[class*="_gameBoard_"]')
-    .evaluate((board) => {
-      board.scrollTop = board.scrollHeight;
-      return Array.from(
-        board.querySelectorAll('[class*="_actions_"] button'),
-        (el) => el.getBoundingClientRect().bottom,
-      );
-    });
-  // ボタンが 1 件も見つからないと Math.max が -Infinity になり、下の検査が通ってしまう
-  expect(buttonBottoms.length).toBeGreaterThan(0);
-  expect(Math.max(...buttonBottoms)).toBeLessThanOrEqual(safeBottom);
+    // 操作欄は、最後までスクロールしたときに一番下のボタンが重ならなければよい
+    const buttonBottoms = await page
+      .locator('[class*="_gameBoard_"]')
+      .evaluate((board) => {
+        board.scrollTop = board.scrollHeight;
+        return Array.from(
+          board.querySelectorAll('[class*="_actions_"] button'),
+          (el) => el.getBoundingClientRect().bottom,
+        );
+      });
+    // ボタンが 1 件も見つからないと Math.max が -Infinity になり、下の検査が通ってしまう
+    expect(buttonBottoms.length).toBeGreaterThan(0);
+    expect(Math.max(...buttonBottoms)).toBeLessThanOrEqual(safeBottom);
 
-  // 操作欄をスクロールしても、盤面は画面内に残る
-  for (const space of await spaces.all()) {
-    await expect(space).toBeInViewport({ ratio: 1 });
-  }
-  // メッセージ欄は、右上の音声ボタンより左で終わる
-  const messageBox = await page.locator('[class*="_message_"]').boundingBox();
-  const muteBox = await page
-    .getByRole('button', { name: 'ミュート' })
-    .boundingBox();
-  expect(messageBox!.x + messageBox!.width).toBeLessThanOrEqual(muteBox!.x);
-});
+    // 操作欄をスクロールしても、盤面は画面内に残る
+    for (const space of await spaces.all()) {
+      await expect(space).toBeInViewport({ ratio: 1 });
+    }
+    // メッセージ欄は、右上の音声ボタンより左で終わるか、下から始まる
+    const messageBox = await page.locator('[class*="_message_"]').boundingBox();
+    const muteBox = await page
+      .getByRole('button', { name: 'ミュート' })
+      .boundingBox();
+    const gap = Math.max(
+      muteBox!.x - (messageBox!.x + messageBox!.width),
+      messageBox!.y - (muteBox!.y + muteBox!.height),
+    );
+    expect(gap).toBeGreaterThanOrEqual(0);
+  });
+}
