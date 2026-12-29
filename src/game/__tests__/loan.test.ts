@@ -472,6 +472,67 @@ describe('loan', () => {
       },
     );
 
+    it.each([
+      { price: STOCK_INITIAL_PRICE, brown: 50, red: 85 },
+      {
+        price: STOCK_MIN_PRICE + 15,
+        brown: STOCK_MIN_PRICE,
+        red: STOCK_MIN_PRICE,
+      },
+      { price: STOCK_MIN_PRICE, brown: STOCK_MIN_PRICE, red: STOCK_MIN_PRICE },
+    ])(
+      '株価が $price のとき、換金したあとの市場は手で売ったあとと一致する',
+      ({ price, brown, red }) => {
+        const started = startedGame({
+          money: -1,
+          stocks: { brown: 10, red: 3 },
+        });
+        const state: GameState = {
+          ...withPrice(started, price),
+          features: { ...started.features, behavioralBias: true },
+        };
+        const sold = (
+          [
+            { type: 'SELL_STOCK', color: 'brown', shares: 10 },
+            { type: 'SELL_STOCK', color: 'red', shares: 3 },
+          ] as const
+        ).reduce<GameState>(gameReducer, {
+          ...state,
+          players: state.players.map((p) => ({ ...p, money: 0 })),
+        });
+
+        const settled = gameReducer(state, { type: 'CLOSE_STOCK_DIALOG' });
+
+        expect(settled.stockMarket?.brown?.pricePerShare).toBe(brown);
+        expect(settled.stockMarket?.red?.pricePerShare).toBe(red);
+        expect(settled.stockMarket).toEqual(sold.stockMarket);
+        // 買い越しの記録も、売った枚数だけ減る
+        expect(settled.behavioralBias?.brown?.recent).toEqual([
+          { turn: 0, net: -10 },
+        ]);
+        expect(settled.behavioralBias).toEqual(sold.behavioralBias);
+      },
+    );
+
+    it('換金したあとに同じ銘柄を売る他のプレイヤーは、下がった株価で売る', () => {
+      const state = startedGame({ money: -1, stocks: { brown: 10 } });
+      const settled = gameReducer(
+        {
+          ...state,
+          players: state.players.map((p, i) =>
+            i === 1 ? { ...p, money: 0, stocks: { brown: 1 } } : p,
+          ),
+        },
+        { type: 'CLOSE_STOCK_DIALOG' },
+      );
+      const sold = gameReducer(
+        { ...settled, currentPlayerIndex: 1 },
+        { type: 'SELL_STOCK', color: 'brown', shares: 1 },
+      );
+      // 株価は $100 から 10 枚分下がって $50。その次の 1 枚の売値は $45
+      expect(itemAt(sold.players, 1).money).toBe(45);
+    });
+
     it('株を買った手番の支払いで換金されても、買値を超える額は戻らない', () => {
       const bought = gameReducer(startedGame({ money: 1500 }), {
         type: 'BUY_STOCK',
