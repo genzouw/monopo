@@ -617,10 +617,10 @@ function passTurnAfterBankruptcy(
 }
 
 /**
- * 手放した株を銀行の残り枚数へ戻した市場を返す。株価は変えない。
+ * 破産者の株を銀行の残り枚数へ戻した市場を返す。代金を払う売却ではないため、株価は変えない。
  *
  * @param stockMarket - 現在の株式市場
- * @param stocks - 手放す保有株
+ * @param stocks - 破産者の保有株
  * @returns 残り枚数を戻した市場
  */
 function returnSharesToBank(
@@ -664,14 +664,15 @@ function checkNegativeMoney(state: GameState): GameState {
       getPricingEconomyStatus(workingState),
     );
     if (proceeds > 0) {
-      const stockMarket = returnSharesToBank(
-        workingState.stockMarket,
-        player.stocks,
+      // 株価などの市場の動きを、手での売却と同じにする。受取額は updatedPlayer に入っている
+      const sold = Object.entries(player.stocks ?? {}).reduce(
+        (acc, [color, shares]) =>
+          applyStockTrade(acc, player.id, color as ColorGroup, -shares, 0),
+        workingState,
       );
       workingState = {
-        ...workingState,
-        ...(stockMarket && { stockMarket }),
-        players: workingState.players.map((p, i) =>
+        ...sold,
+        players: sold.players.map((p, i) =>
           i === workingState.currentPlayerIndex ? updatedPlayer : p,
         ),
       };

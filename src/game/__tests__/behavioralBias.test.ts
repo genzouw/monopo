@@ -78,6 +78,23 @@ describe('behavioralBias', () => {
       );
     });
 
+    it('不況中の買い越しが残っていても、売りではバブルに入らず、次の買いで入る', () => {
+      const held = recordStockTrade(
+        createInitialBiasState(),
+        'pink',
+        T + 2,
+        1,
+        'recession',
+      ).state;
+      const sold = recordStockTrade(held, 'pink', -1, 2, 'normal');
+      expect(isBubble(sold.state, 'pink')).toBe(false);
+      expect(sold.event).toBeNull();
+
+      const bought = recordStockTrade(sold.state, 'pink', 1, 2, 'normal');
+      expect(isBubble(bought.state, 'pink')).toBe(true);
+      expect(bought.event?.kind).toBe('bubbleStarted');
+    });
+
     it('他の色には影響しない', () => {
       const r = recordStockTrade(createInitialBiasState(), 'red', T, 1);
       expect(isBubble(r.state, 'green')).toBe(false);
