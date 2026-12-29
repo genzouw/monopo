@@ -59,17 +59,6 @@ const COLOR_MAP: Record<ColorGroup, string> = {
   railroad: '#555',
 };
 
-/**
- * Formats a property's name and price for display as a chip label.
- *
- * @param space - The board space representing the property.
- * @returns The formatted string label, e.g. "Property Name（$100）".
- */
-const getPropertyChipLabel = (space: BoardSpace): string => {
-  const priceStr = space.price != null ? `（$${space.price}）` : '';
-  return `${space.name}${priceStr}`;
-};
-
 type TradeDialogProps = {
   currentPlayer: Player;
   targetPlayer: Player;
@@ -259,7 +248,6 @@ export default function TradeDialog({
           )}
           {myProperties.map((space) => {
             const isSelected = offerProperties.includes(space.id);
-            const label = getPropertyChipLabel(space);
             return (
               <button
                 type="button"
@@ -267,8 +255,6 @@ export default function TradeDialog({
                 className={`${styles.tradePropertyChip} ${isSelected ? styles.tradePropertyChipSelected : ''}`}
                 onClick={() => toggleOffer(space.id)}
                 aria-pressed={isSelected}
-                title={label}
-                aria-label={label}
               >
                 {space.color && (
                   <span
@@ -388,7 +374,6 @@ export default function TradeDialog({
           )}
           {theirProperties.map((space) => {
             const isSelected = requestProperties.includes(space.id);
-            const label = getPropertyChipLabel(space);
             return (
               <button
                 type="button"
@@ -396,8 +381,6 @@ export default function TradeDialog({
                 className={`${styles.tradePropertyChip} ${isSelected ? styles.tradePropertyChipSelected : ''}`}
                 onClick={() => toggleRequest(space.id)}
                 aria-pressed={isSelected}
-                title={label}
-                aria-label={label}
               >
                 {space.color && (
                   <span
