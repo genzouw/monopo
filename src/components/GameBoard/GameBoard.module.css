@@ -1,4 +1,6 @@
 .gameBoard {
+  /* 下端のマスやボタンがホームインジケーターと重ならないように空ける */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -38,14 +40,15 @@
   visibility: hidden;
 }
 .actions {
-  padding: 12px 16px;
+  padding: 12px 16px max(12px, var(--safe-bottom));
   display: flex;
   flex-direction: column;
   gap: 8px;
   align-items: center;
   /* レイアウトシフト防止: ターンフェーズで主要ボタン・サブアクションが
      表示/非表示になっても下部エリアの高さを固定し、上のボード位置を動かさない。
-     内訳: primaryAction(62) + gap(8) + subActions 2行分(76) + padding 上下(24) = 170 */
+     内訳: primaryAction(62) + gap(8) + subActions 2行分(76) + padding 上下(24) = 170。
+     padding の 24 は、下側の safe area が 12px 以下で、高さ 700px 以下の縦向きではない場合の値 */
   min-height: 170px;
   flex-shrink: 0;
 }
@@ -125,11 +128,16 @@
   opacity: 1;
 }
 
+/* 高さに余裕が無い縦向きでは、下側の safe area を避けた分だけ盤面が縮むため、操作欄の上の余白を詰めて取り戻す */
+@media (orientation: portrait) and (max-height: 700px) {
+  .actions {
+    padding-top: 4px;
+  }
+}
+
 /* 横向きのスマートフォンでは縦に積むと盤面の高さが残らないため、盤面を左、操作を右に並べる */
 @media (orientation: landscape) and (max-height: 500px) {
   .gameBoard {
-    /* 下端のマスやボタンがホームインジケーターと重ならないように空ける */
-    --safe-bottom: env(safe-area-inset-bottom, 0px);
     /* 正方形に近い画面でも操作欄の幅が残るように、盤面を画面幅の 6 割までにする */
     --board-size: min(100dvh - var(--safe-bottom), 60vw);
     display: grid;
@@ -145,9 +153,6 @@
     /* 操作欄がはみ出してスクロールしても、盤面を画面内に残す */
     position: sticky;
     top: 0;
-  }
-  .actions {
-    padding-bottom: max(12px, var(--safe-bottom));
   }
   /* 右の列が狭いため左右の余白を詰め、主要ボタンの文言が語の途中で折り返さないようにする */
   .primaryAction button {
