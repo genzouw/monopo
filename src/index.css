@@ -22,7 +22,9 @@
      #f8f8f8 と約5.12:1、--color-danger-bg と約4.91:1 のコントラスト比を確保し、4.5:1基準を満たす */
   --color-danger: #c0392b;
   --color-danger-bg: #fff0f0;
-  --color-success: #2ecc71;
+  /* 加入中・所持中など、良い状態を伝える文字色。#ffffff 上で約5.37:1、#f8f8f8 上で約5.06:1 の
+     コントラスト比を確保し、4.5:1基準を満たす */
+  --color-success: #1b7a43;
   /* フォーカスインジケーター専用色。#ffffff上で約3.82:1、#f8f8f8上で約3.60:1のコントラスト比を確保し、
      WCAG 2.2 SC 1.4.11 (Non-text Contrast) の3:1基準を満たす */
   --color-focus: #e05252;
