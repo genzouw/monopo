@@ -119,10 +119,12 @@ function pruneWindow(recent: BiasTurnNet[], turn: number): BiasTurnNet[] {
 }
 
 /**
- * 株の売買を記録し、閾値を超えたらバブルに入れる。
+ * 株の売買を記録し、買いで閾値に達したらバブルに入れる。
  *
  * 純買い越しは直近 `BUBBLE_WINDOW_TURNS` ターンの合計で数える（売りは差し引く）。
  * すでにバブル中の色は、記録だけ行い再度の突入は起こさない。
+ * 売りではバブルを始めない。不況中に積み上がった買い越しが閾値以上残っていても、
+ * 始まるのは次に買ったときになる。
  * 景気が不況・金融危機のときは、閾値以上でも新しいバブルを始めない
  * （同じターンに崩壊したバブルへ再突入しないため）。入力の状態は変更しない。
  *
@@ -160,6 +162,7 @@ export function recordStockTrade(
   let event: BiasEvent | null = null;
   if (
     bubbleStartedTurn == null &&
+    sharesDelta > 0 &&
     !downturn &&
     windowNet(recent) >= BUBBLE_NET_BUY_THRESHOLD
   ) {
