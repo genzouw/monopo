@@ -47,7 +47,8 @@
   align-items: center;
   /* レイアウトシフト防止: ターンフェーズで主要ボタン・サブアクションが
      表示/非表示になっても下部エリアの高さを固定し、上のボード位置を動かさない。
-     内訳: primaryAction(62) + gap(8) + subActions 2行分(76) + padding 上下(24) = 170 */
+     内訳: primaryAction(62) + gap(8) + subActions 2行分(76) + padding 上下(24) = 170。
+     padding の 24 は、下側の safe area が 12px 以下で、高さ 700px 以下の縦向きではない場合の値 */
   min-height: 170px;
   flex-shrink: 0;
 }
