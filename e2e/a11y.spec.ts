@@ -5,19 +5,15 @@ import { test, expect, type Page } from '@playwright/test';
 // 検査対象は WCAG 2.1 の A / AA 相当のルールに限る
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
-/** 表示中の画面を axe-core で検査し、WCAG 違反がないことを確かめる。rule を渡すと、そのルールだけを検査する。 */
-async function expectNoWcagViolations(
-  page: Page,
-  rule?: string,
-): Promise<void> {
+/** 表示中の画面を axe-core で検査し、WCAG 違反がないことを確かめる。 */
+async function expectNoWcagViolations(page: Page): Promise<void> {
   // ダイアログの表示アニメーション中は文字色が薄く計算されるため、終わるのを待つ
   await page.evaluate(() =>
     Promise.all(document.getAnimations().map((a) => a.finished)),
   );
-  const builder = new AxeBuilder({ page });
-  const { violations } = await (
-    rule ? builder.withRules(rule) : builder.withTags(WCAG_TAGS)
-  ).analyze();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(WCAG_TAGS)
+    .analyze();
 
   // 失敗時は違反ルール ID と件数を一覧で示し、詳細はメッセージに JSON で出す
   expect(
@@ -95,15 +91,12 @@ for (const { name, file, ready } of [
 }
 
 // 盤面から開くダイアログ。物件を持つ手番のプレイヤーで開き、金額や売却のボタンを表示させる。
-// text を指定した画面は、その文字が表示され、検査の対象に入ることも確かめる。
-// rule を指定した画面はそのルールだけを、指定しない画面は WCAG 2.1 A/AA の全ルールを検査する
-for (const { name, open, ready, text, inJail = false, rule } of [
+// text を指定した画面は、その文字が表示され、検査の対象に入ることも確かめる
+for (const { name, open, ready, text, inJail = false } of [
   {
     name: '取引の作成',
     open: ['🤝 こうかん', '🎩 はなこ'],
     ready: '🎩 はなことこうかん',
-    // 物件ボタンの見えている価格が aria-label と一致しないため、コントラストに限る (#1111)
-    rule: 'color-contrast',
   },
   {
     name: '物件の売却',
@@ -125,8 +118,7 @@ for (const { name, open, ready, text, inJail = false, rule } of [
     inJail: true,
   },
 ]) {
-  const target = rule ? 'コントラスト不足' : ' WCAG 2.1 A/AA 違反';
-  test(`${name}の画面に${target}がない`, async ({ page }) => {
+  test(`${name}の画面に WCAG 2.1 A/AA 違反がない`, async ({ page }) => {
     const save = JSON.parse(
       readFileSync(`${FIXTURES}/save-midgame-trade.json`, 'utf8'),
     ) as { players: object[] };
@@ -147,7 +139,7 @@ for (const { name, open, ready, text, inJail = false, rule } of [
     const dialog = page.getByRole('dialog', { name: ready });
     await expect(dialog).toBeVisible();
     if (text) await expect(dialog.getByText(text).first()).toBeVisible();
-    await expectNoWcagViolations(page, rule);
+    await expectNoWcagViolations(page);
   });
 }
 
