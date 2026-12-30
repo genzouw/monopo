@@ -19,7 +19,7 @@ permissions:
   contents: read
 jobs:
   gitleaks:
-    uses: genzouw/ci-workflows/.github/workflows/gitleaks.yml@d7f2ab4997d4e993f221e9af1289bf2931b37a8d # v6.0.11
+    uses: genzouw/ci-workflows/.github/workflows/gitleaks.yml@2dfde946c0abf5ab0c6e1d66e616c797f93427d6 # v6.1.10
     permissions:
       contents: read
       security-events: write
