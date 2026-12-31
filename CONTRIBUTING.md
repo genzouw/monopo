@@ -121,7 +121,7 @@ console.log(map.findOrigin(Number(line), Number(column)));
    ```
 
 2. `bun install --frozen-lockfile --ignore-scripts` と `bun run build` を実行する。
-3. `dist/assets` の JS のファイル名が報告と一致したら、その版の `.map` を `index.js.map` にコピーし、上の `node` コマンドを実行する。SHA のコミットで一致しない場合は、その版の `.map` を使えません。別のコミットの `.map` で代用しないでください。
+3. `dist/assets` の JS のファイル名が報告と一致したら、その版の `.map` を `index.js.map` にコピーし、上の `node` コマンドを実行する。SHA のコミットで一致しない場合は、その版の `.map` を使えない。別のコミットの `.map` で代用しない。
 
 「コミット」に SHA が無い報告では、報告より前の `main` のコミットを新しい順にチェックアウトし、JS のファイル名が一致するまで手順 2 と 3 を繰り返します。
 
