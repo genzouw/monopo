@@ -45,6 +45,26 @@ function stateAt(
   };
 }
 
+/**
+ * 指定した物件でポイズンピルを発動中にした状態を作る。
+ * 画面からは発動できないが、保存データは発動中の物件を持てる。
+ *
+ * @param state - 元にする状態。`id` の物件に持ち主がいること
+ * @param id - 発動中にする物件 ID
+ * @returns 保存データにする状態
+ */
+function withPoisonPill(state: GameState, id: string): GameState {
+  const property = state.propertyStates[id];
+  if (!property) throw new Error(`物件の状態がありません: ${id}`);
+  return {
+    ...state,
+    propertyStates: {
+      ...state.propertyStates,
+      [id]: { ...property, poisonPillActive: true },
+    },
+  };
+}
+
 /** 保存データから、手番のプレイヤーの所持金を読む。App は状態が変わるたびに保存する */
 function savedMoney(): number {
   const saved = loadGame();
@@ -104,6 +124,16 @@ describe.skipIf(import.meta.env.STRYKER_MUTATOR_WORKER !== undefined)(
       {
         name: '買い取り（ホテル）',
         state: stateAt('forceBuy', { position: 1 }, { mediterranean: [P2, 5] }),
+        shown: /\$([\d,]+)で買いとる/,
+        button: /で買いとる/,
+        sign: -1,
+      },
+      {
+        name: '買い取り（ポイズンピル）',
+        state: withPoisonPill(
+          stateAt('forceBuy', { position: 1 }, { mediterranean: [P2, 0] }),
+          'mediterranean',
+        ),
         shown: /\$([\d,]+)で買いとる/,
         button: /で買いとる/,
         sign: -1,
