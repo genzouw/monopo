@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { BoardSpace, Player } from '../../game/types';
+import { calculateForceBuyPayout } from '../../game/economy';
 import Dialog from '../common/Dialog';
 import Button from '../common/Button';
 import styles from './ActionDialog.module.css';
@@ -9,13 +10,15 @@ type ForceBuyDialogProps = {
   currentPlayer: Player;
   owner: Player;
   houses: number;
+  /** 買い取りの金額。reducer が請求する金額と同じ値を渡す */
+  cost: number;
   onBuy: () => void;
   onDecline: () => void;
 };
 
 /**
- * 5倍買い確認ダイアログ。
- * 他プレイヤー所有の土地を強制的に5倍価格で買い取るアクションを表示し、
+ * 買い取り確認ダイアログ。
+ * 他プレイヤー所有の土地を `cost` の金額で強制的に買い取るアクションを表示し、
  * 所持金が不足している場合は購入ボタンを無効化したうえで
  * `aria-describedby` で結び付けた補助メッセージから理由を伝える。
  * カスタムボタンは `disabled` ではなく `aria-disabled` でクリックを抑止しているため、
@@ -27,21 +30,21 @@ export default function ForceBuyDialog({
   currentPlayer,
   owner,
   houses,
+  cost,
   onBuy,
   onDecline,
 }: ForceBuyDialogProps) {
   const noMoneyHintId = useId();
-  const cost = (space.price ?? 0) * 5;
   const canAfford = currentPlayer.money >= cost;
-  const toOwner = Math.floor(cost * 0.6);
-  const houseSellBack =
-    houses > 0 && space.houseCost !== undefined
-      ? Math.floor(space.houseCost * houses * 0.5)
-      : 0;
+  const { toOwner, houseSellBack } = calculateForceBuyPayout(
+    cost,
+    houses,
+    space.houseCost,
+  );
 
   return (
     <Dialog
-      title="5ばいがいする？"
+      title="かいとる？"
       onClose={onDecline}
       actions={
         <>
@@ -63,7 +66,7 @@ export default function ForceBuyDialog({
         <div className={styles.propertyName}>{space.name}</div>
         <div className={styles.propertyPrice}>もちぬし: {owner.name}</div>
         <div className={styles.propertyPrice}>
-          5ばいがいの金がく: ${cost.toLocaleString()}
+          かいとりの金がく: ${cost.toLocaleString()}
         </div>
         <div
           className={styles.propertyPrice}

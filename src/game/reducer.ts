@@ -33,6 +33,8 @@ import {
   HOUSE_PRICE_BOOST,
   PRICE_DELTA_PER_SHARE,
   calculateForceBuyMultiplier,
+  calculateForceBuyCost,
+  calculateForceBuyPayout,
   addPendingHouseBoost,
   calculateNextPrice,
   settleHouseBoosts,
@@ -890,7 +892,11 @@ function handleLanding(state: GameState): GameState {
         propState.houses,
         propState.poisonPillActive,
       );
-      const forceBuyCost = Math.floor((space.price ?? 0) * forceBuyMultiplier);
+      const forceBuyCost = calculateForceBuyCost(
+        space.price ?? 0,
+        propState.houses,
+        propState.poisonPillActive,
+      );
       const forceBuyMultiplierDisplay = forceBuyMultiplier.toFixed(1);
       const playerAfterRent = getPlayerOrThrow(newPlayers, player.id);
       if (forceBuyCost > 0 && playerAfterRent.money >= forceBuyCost) {
@@ -1659,18 +1665,21 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         propState.houses,
         propState.poisonPillActive,
       );
-      const cost = Math.floor((space.price ?? 0) * multiplier);
+      const cost = calculateForceBuyCost(
+        space.price ?? 0,
+        propState.houses,
+        propState.poisonPillActive,
+      );
       if (player.money < cost) return state;
 
       const ownerId = propState.ownerId;
       const owner = getPlayerOrThrow(state.players, ownerId);
-      const toOwner = Math.floor(cost * 0.6);
-
-      // 家の取り壊し: 建設費の半額を元の持ち主に返す
-      const houseSellBack =
-        propState.houses > 0 && space.houseCost !== undefined
-          ? Math.floor(space.houseCost * propState.houses * 0.5)
-          : 0;
+      // 家は取り壊し、建設費の半額を元の持ち主に返す
+      const { toOwner, houseSellBack } = calculateForceBuyPayout(
+        cost,
+        propState.houses,
+        space.houseCost,
+      );
 
       const newPlayers = state.players.map((p) => {
         if (p.id === player.id) {

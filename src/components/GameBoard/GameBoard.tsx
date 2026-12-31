@@ -22,7 +22,11 @@ import {
   getCurrentPlayer,
   getSpaceById,
 } from '../../game/rules';
-import { getStockBuyPrice, isStockBubbleEffective } from '../../game/economy';
+import {
+  calculateForceBuyCost,
+  getStockBuyPrice,
+  isStockBubbleEffective,
+} from '../../game/economy';
 import { isBehavioralBiasActive } from '../../game/systems/behavioralBias';
 import PlayerPanel from '../PlayerPanel/PlayerPanel';
 import MiniMap from '../Board/MiniMap';
@@ -887,6 +891,11 @@ export default function GameBoard({ state, dispatch }: GameBoardProps) {
               currentPlayer={currentPlayer}
               owner={owner}
               houses={ps?.houses ?? 0}
+              cost={calculateForceBuyCost(
+                currentSpace.price ?? 0,
+                ps?.houses ?? 0,
+                ps?.poisonPillActive,
+              )}
               onBuy={() => dispatch({ type: 'FORCE_BUY' })}
               onDecline={() => dispatch({ type: 'DECLINE_FORCE_BUY' })}
             />

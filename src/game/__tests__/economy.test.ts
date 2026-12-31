@@ -14,6 +14,8 @@ import {
   STOCK_TOTAL_SHARES,
   calculateDividendPool,
   calculateForceBuyMultiplier,
+  calculateForceBuyCost,
+  calculateForceBuyPayout,
   calculateNextPrice,
   createInitialStockMarket,
   distributeDividends,
@@ -568,6 +570,51 @@ describe('reducer P1 拡張', () => {
       expect(next.turnPhase).toBe('endTurn');
     });
   });
+});
+
+// ── calculateForceBuyCost ──
+
+describe('calculateForceBuyCost', () => {
+  it.each([
+    { price: 60, houses: 0, poisonPillActive: false, expected: 180 },
+    { price: 60, houses: 5, poisonPillActive: false, expected: 300 },
+    { price: 60, houses: 0, poisonPillActive: true, expected: 240 },
+    // 63 × 3.4 = 214.2 の端数を切り捨てる
+    { price: 63, houses: 1, poisonPillActive: false, expected: 214 },
+  ])(
+    '価格 $price・開発度 $houses・ポイズンピル $poisonPillActive なら $expected',
+    ({ price, houses, poisonPillActive, expected }) => {
+      expect(calculateForceBuyCost(price, houses, poisonPillActive)).toBe(
+        expected,
+      );
+    },
+  );
+});
+
+// ── calculateForceBuyPayout ──
+
+describe('calculateForceBuyPayout', () => {
+  it.each([
+    { cost: 180, houses: 0, houseCost: 50, toOwner: 108, houseSellBack: 0 },
+    { cost: 300, houses: 5, houseCost: 50, toOwner: 180, houseSellBack: 125 },
+    // 214 × 0.6 = 128.4、25 × 1 × 0.5 = 12.5 の端数を切り捨てる
+    { cost: 214, houses: 1, houseCost: 25, toOwner: 128, houseSellBack: 12 },
+    {
+      cost: 600,
+      houses: 0,
+      houseCost: undefined,
+      toOwner: 360,
+      houseSellBack: 0,
+    },
+  ])(
+    '金額 $cost・開発度 $houses・建設費 $houseCost なら持ち主へ $toOwner と $houseSellBack',
+    ({ cost, houses, houseCost, toOwner, houseSellBack }) => {
+      expect(calculateForceBuyPayout(cost, houses, houseCost)).toEqual({
+        toOwner,
+        houseSellBack,
+      });
+    },
+  );
 });
 
 // ── calculateForceBuyMultiplier ──
