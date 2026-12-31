@@ -439,3 +439,21 @@ export function calculateForceBuyMultiplier(
     ((FORCE_BUY_MULTIPLIER_MAX - FORCE_BUY_MULTIPLIER_MIN) * normalized) / 5;
   return base + (poisonPillActive ? FORCE_BUY_POISON_PILL_BONUS : 0);
 }
+
+/**
+ * FORCE_BUY（強制買収）の金額を計算する。画面の表示と reducer の請求で同じ関数を使う。
+ *
+ * @param price 物件の価格
+ * @param houses 物件の開発度（0..5）
+ * @param poisonPillActive ポイズンピル防衛が発動中か否か
+ * @returns 買い取りの金額（1 未満は切り捨て）
+ */
+export function calculateForceBuyCost(
+  price: number,
+  houses: number,
+  poisonPillActive?: boolean,
+): number {
+  return Math.floor(
+    price * calculateForceBuyMultiplier(houses, poisonPillActive),
+  );
+}

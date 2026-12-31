@@ -14,6 +14,7 @@ import {
   STOCK_TOTAL_SHARES,
   calculateDividendPool,
   calculateForceBuyMultiplier,
+  calculateForceBuyCost,
   calculateNextPrice,
   createInitialStockMarket,
   distributeDividends,
@@ -568,6 +569,25 @@ describe('reducer P1 拡張', () => {
       expect(next.turnPhase).toBe('endTurn');
     });
   });
+});
+
+// ── calculateForceBuyCost ──
+
+describe('calculateForceBuyCost', () => {
+  it.each([
+    { price: 60, houses: 0, poisonPillActive: false, expected: 180 },
+    { price: 60, houses: 5, poisonPillActive: false, expected: 300 },
+    { price: 60, houses: 0, poisonPillActive: true, expected: 240 },
+    // 63 × 3.4 = 214.2 の端数を切り捨てる
+    { price: 63, houses: 1, poisonPillActive: false, expected: 214 },
+  ])(
+    '価格 $price・開発度 $houses・ポイズンピル $poisonPillActive なら $expected',
+    ({ price, houses, poisonPillActive, expected }) => {
+      expect(calculateForceBuyCost(price, houses, poisonPillActive)).toBe(
+        expected,
+      );
+    },
+  );
 });
 
 // ── calculateForceBuyMultiplier ──

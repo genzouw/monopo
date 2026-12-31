@@ -157,6 +157,7 @@ describe('ActionDialog の WCAG 2.1 A/AA 検査（jsdom）', () => {
         currentPlayer={makePlayer({ id: 'p2', name: 'プレイヤー2' })}
         owner={owner}
         houses={0}
+        cost={180}
         onBuy={noop}
         onDecline={noop}
       />,

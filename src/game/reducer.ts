@@ -33,6 +33,7 @@ import {
   HOUSE_PRICE_BOOST,
   PRICE_DELTA_PER_SHARE,
   calculateForceBuyMultiplier,
+  calculateForceBuyCost,
   addPendingHouseBoost,
   calculateNextPrice,
   settleHouseBoosts,
@@ -890,7 +891,11 @@ function handleLanding(state: GameState): GameState {
         propState.houses,
         propState.poisonPillActive,
       );
-      const forceBuyCost = Math.floor((space.price ?? 0) * forceBuyMultiplier);
+      const forceBuyCost = calculateForceBuyCost(
+        space.price ?? 0,
+        propState.houses,
+        propState.poisonPillActive,
+      );
       const forceBuyMultiplierDisplay = forceBuyMultiplier.toFixed(1);
       const playerAfterRent = getPlayerOrThrow(newPlayers, player.id);
       if (forceBuyCost > 0 && playerAfterRent.money >= forceBuyCost) {
@@ -1659,7 +1664,11 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
         propState.houses,
         propState.poisonPillActive,
       );
-      const cost = Math.floor((space.price ?? 0) * multiplier);
+      const cost = calculateForceBuyCost(
+        space.price ?? 0,
+        propState.houses,
+        propState.poisonPillActive,
+      );
       if (player.money < cost) return state;
 
       const ownerId = propState.ownerId;
