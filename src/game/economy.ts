@@ -457,3 +457,26 @@ export function calculateForceBuyCost(
     price * calculateForceBuyMultiplier(houses, poisonPillActive),
   );
 }
+
+/**
+ * FORCE_BUY で元の持ち主が受け取る金額を計算する。画面の内訳と reducer の支払いで同じ関数を使う。
+ *
+ * @param cost 買い取りの金額
+ * @param houses 取り壊す開発度（0..5）
+ * @param houseCost 家 1 けんの建設費。家を建てられない物件は `undefined`
+ * @returns `toOwner` は買い取りの金額からの取り分（6 割）、`houseSellBack` は建設費の半額の払い戻し
+ *   （いずれも 1 未満は切り捨て）
+ */
+export function calculateForceBuyPayout(
+  cost: number,
+  houses: number,
+  houseCost?: number,
+): { toOwner: number; houseSellBack: number } {
+  return {
+    toOwner: Math.floor(cost * 0.6),
+    houseSellBack:
+      houses > 0 && houseCost !== undefined
+        ? Math.floor(houseCost * houses * 0.5)
+        : 0,
+  };
+}

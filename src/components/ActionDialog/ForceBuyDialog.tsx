@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { BoardSpace, Player } from '../../game/types';
+import { calculateForceBuyPayout } from '../../game/economy';
 import Dialog from '../common/Dialog';
 import Button from '../common/Button';
 import styles from './ActionDialog.module.css';
@@ -35,11 +36,11 @@ export default function ForceBuyDialog({
 }: ForceBuyDialogProps) {
   const noMoneyHintId = useId();
   const canAfford = currentPlayer.money >= cost;
-  const toOwner = Math.floor(cost * 0.6);
-  const houseSellBack =
-    houses > 0 && space.houseCost !== undefined
-      ? Math.floor(space.houseCost * houses * 0.5)
-      : 0;
+  const { toOwner, houseSellBack } = calculateForceBuyPayout(
+    cost,
+    houses,
+    space.houseCost,
+  );
 
   return (
     <Dialog

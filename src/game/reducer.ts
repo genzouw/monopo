@@ -34,6 +34,7 @@ import {
   PRICE_DELTA_PER_SHARE,
   calculateForceBuyMultiplier,
   calculateForceBuyCost,
+  calculateForceBuyPayout,
   addPendingHouseBoost,
   calculateNextPrice,
   settleHouseBoosts,
@@ -1673,13 +1674,12 @@ function gameReducerInner(state: GameState, action: GameAction): GameState {
 
       const ownerId = propState.ownerId;
       const owner = getPlayerOrThrow(state.players, ownerId);
-      const toOwner = Math.floor(cost * 0.6);
-
-      // 家の取り壊し: 建設費の半額を元の持ち主に返す
-      const houseSellBack =
-        propState.houses > 0 && space.houseCost !== undefined
-          ? Math.floor(space.houseCost * propState.houses * 0.5)
-          : 0;
+      // 家は取り壊し、建設費の半額を元の持ち主に返す
+      const { toOwner, houseSellBack } = calculateForceBuyPayout(
+        cost,
+        propState.houses,
+        space.houseCost,
+      );
 
       const newPlayers = state.players.map((p) => {
         if (p.id === player.id) {
