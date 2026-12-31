@@ -18,6 +18,24 @@ export default defineConfig(({ command }) => ({
           },
         }
       : null,
+    {
+      // 不具合報告に載せるコミット SHA を index.html に埋め込む。
+      // JS に埋め込むと、コードが同じでもコミットごとに JS のファイル名が変わるため、HTML に置く。
+      // GITHUB_SHA は GitHub Actions が設定する。未設定の手元のビルドには何も埋め込まない
+      name: 'build-commit-meta',
+      transformIndexHtml() {
+        const content = process.env.GITHUB_SHA;
+        return content
+          ? [
+              {
+                tag: 'meta',
+                attrs: { name: 'build-commit', content },
+                injectTo: 'head',
+              },
+            ]
+          : [];
+      },
+    },
   ],
   // 不具合報告に載る本番ビルドの位置を、元のソースの行に戻すために出力する
   build: { sourcemap: true },

@@ -107,9 +107,23 @@ console.log(map.findOrigin(Number(line), Number(column)));
 
 公開中の版が報告時より新しく、`curl` が 404 になる場合は、次の手順で `.map` を作り直します。
 
-1. 報告より前の `main` のコミットを、新しい順にチェックアウトする。
+1. 次のコマンドを実行し、入力待ちになったら報告の「コミット」の値を貼り付ける。40 桁の 16 進数で、`main` のコミットである場合だけチェックアウトする。報告の本文は投稿者が書き換えられるため、値をコマンドの中に直接貼り付けない。チェックアウトできなかった値はビルドしない。
+
+   ```bash
+   read -r SHA
+   ```
+
+   ```bash
+   git fetch origin main &&
+     printf '%s\n' "$SHA" | grep -qxE '[0-9a-f]{40}' &&
+     git merge-base --is-ancestor "$SHA" origin/main &&
+     git checkout --detach "$SHA"
+   ```
+
 2. `bun install --frozen-lockfile --ignore-scripts` と `bun run build` を実行する。
-3. `dist/assets` の JS のファイル名が報告と一致したら、その版の `.map` を `index.js.map` にコピーし、上の `node` コマンドを実行する。一致しなければ、1 つ前のコミットで手順 1 からやり直す。
+3. `dist/assets` の JS のファイル名が報告と一致したら、その版の `.map` を `index.js.map` にコピーし、上の `node` コマンドを実行する。
+
+「コミット」に SHA が無い報告では、報告より前の `main` のコミットを新しい順にチェックアウトし、JS のファイル名が一致するまで手順 2 と 3 を繰り返します。
 
 ## プルリクエスト (PR) の作成手順
 
