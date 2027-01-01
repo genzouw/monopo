@@ -19,6 +19,9 @@ name: property-explore
 # PR の CI には入れない（既存の順序依存が無関係な PR を落とすため）。
 # 失敗したら、失敗した実行と同じコミットで、ログの seed を渡して再現する:
 #   bun run test --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed=<ログの seed>
+#
+# 定期実行が失敗したら、report-failure ジョブが Issue を作る（同じ題名の open の Issue があればコメントを足す）。
+# 翌日の実行が成功しても Issue は閉じない。本文とコメントに載っているすべての実行の原因を直してから、手で閉じる
 on:
   schedule:
     - cron: '0 18 * * *' # 03:00 JST
@@ -78,3 +81,46 @@ jobs:
       # シードは指定しない（既定で実行ごとに変わる）。失敗したらログの seed を --sequence.seed に渡して再現する
       - name: Run tests in shuffled order
         run: bun run test --sequence.shuffle.files --sequence.shuffle.tests
+
+  # シードは実行ごとに変わり、翌日の実行が成功しても反例や順序依存が直ったとは限らないため、失敗を Issue に残す
+  report-failure:
+    name: Report scheduled failure
+    needs: [explore, shuffle]
+    # timeout-minutes による打ち切りも拾うため、failure() ではなく各ジョブの結果で判定する
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # 失敗を知らせる Issue の起票とコメントに使う
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: 'ci: 🎡 property-explore の定期実行の失敗'
+          LABEL: github-actions
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EXPLORE_RESULT: ${{ needs.explore.result }}
+          SHUFFLE_RESULT: ${{ needs.shuffle.result }}
+        run: |
+          set -euo pipefail
+          BODY="$(printf '%s\n' \
+            "定期実行が失敗した: ${RUN_URL}" \
+            '' \
+            "- コミット: ${GITHUB_SHA}" \
+            "- explore: ${EXPLORE_RESULT}" \
+            "- shuffle: ${SHUFFLE_RESULT}" \
+            '' \
+            'ログの seed を使った再現手順は .github/workflows/property-explore.yml の先頭のコメントにある。' \
+            '閉じる前に、この Issue の本文とコメントにあるすべての実行について、原因を直したことを確かめる。')"
+          NUMBER="$(gh issue list --state open --label "$LABEL" --limit 100 --json number,title \
+            --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')"
+          if [ -n "$NUMBER" ]; then
+            gh issue comment "$NUMBER" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --label "$LABEL" --assignee "$GITHUB_REPOSITORY_OWNER" --body "$BODY"
+          fi
