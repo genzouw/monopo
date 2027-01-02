@@ -50,10 +50,10 @@ if [ -z "$block" ]; then
   exit 1
 fi
 
-# rev: v1.7.12 → 1.7.12
+# rev: <40桁のコミット SHA>  # frozen: v1.7.12 → 1.7.12
 rev_version="$(
   printf '%s\n' "$block" |
-    sed -n 's/^[[:space:]]*rev:[[:space:]]*v\{0,1\}\([0-9][0-9A-Za-z.\-]*\).*/\1/p' |
+    sed -n 's/^[[:space:]]*rev:[[:space:]]*[0-9a-f]\{40\}[[:space:]]\{1,\}#[[:space:]]*frozen:[[:space:]]*v\{0,1\}\([0-9][0-9A-Za-z.\-]*\).*/\1/p' |
     head -n 1
 )"
 
@@ -65,7 +65,7 @@ entry_version="$(
 )"
 
 if [ -z "$rev_version" ]; then
-  echo "❌ rhysd/actionlint の rev を読み取れませんでした（想定形式: rev: v1.7.12）。" >&2
+  echo "❌ rhysd/actionlint の rev を読み取れませんでした（想定形式: rev: <40桁のコミット SHA>  # frozen: v1.7.12）。" >&2
   exit 1
 fi
 

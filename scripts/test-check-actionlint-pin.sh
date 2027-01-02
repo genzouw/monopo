@@ -12,6 +12,8 @@
 #   3. digest 欠落（entry に @sha256:... が無い）
 #   4. repo ブロック消失（rhysd/actionlint のフック定義自体が無い）
 #   5. digest 形式が厳密でない（64桁の digest 直後に余分な文字列が続く）
+#   6. digest 直後の YAML コメントは許可される
+#   7. rev の frozen コメント欠落（SHA だけではバージョンを判定できない）
 #
 # フィクスチャは一時ディレクトリへ生成し、リポジトリには含めない。
 set -euo pipefail
@@ -32,6 +34,9 @@ trap 'rm -rf "$WORKDIR"' EXIT
 # 64桁16進文字列としての妥当性を検証するためにそのまま使用する。
 # detect-secrets は高エントロピー16進文字列として誤検知するため pragma で抑止する。
 DIGEST="b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667" # pragma: allowlist secret
+
+# rev は固定先のコミット SHA。バージョンは frozen コメントから読み取る。
+REV="914e7df21a07ef503a81201c76d2b11c789d3fca" # pragma: allowlist secret
 
 # 他フックのブロックも1つ挟み、「次の - repo: 行が現れたらブロック外」という
 # awk 側のブロック終端判定が正しく効くことも併せて確認する。
@@ -88,7 +93,7 @@ ok_config="$WORKDIR/ok.yaml"
 write_config "$ok_config" "$(
   cat <<EOF
   - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.12
+    rev: ${REV}  # frozen: v1.7.12
     hooks:
       - id: actionlint-docker
         entry: docker.io/rhysd/actionlint:1.7.12@sha256:${DIGEST}
@@ -102,7 +107,7 @@ mismatch_config="$WORKDIR/mismatch.yaml"
 write_config "$mismatch_config" "$(
   cat <<EOF
   - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.13
+    rev: ${REV}  # frozen: v1.7.13
     hooks:
       - id: actionlint-docker
         entry: docker.io/rhysd/actionlint:1.7.12@sha256:${DIGEST}
@@ -114,9 +119,9 @@ echo ""
 echo "── 3. digest 欠落（entry に @sha256:... が無い） ──"
 missing_digest_config="$WORKDIR/missing-digest.yaml"
 write_config "$missing_digest_config" "$(
-  cat <<'EOF'
+  cat <<EOF
   - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.12
+    rev: ${REV}  # frozen: v1.7.12
     hooks:
       - id: actionlint-docker
         entry: docker.io/rhysd/actionlint:1.7.12
@@ -143,7 +148,7 @@ loose_digest_config="$WORKDIR/loose-digest.yaml"
 write_config "$loose_digest_config" "$(
   cat <<EOF
   - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.12
+    rev: ${REV}  # frozen: v1.7.12
     hooks:
       - id: actionlint-docker
         entry: docker.io/rhysd/actionlint:1.7.12@sha256:${DIGEST}deadbeef
@@ -157,13 +162,27 @@ commented_digest_config="$WORKDIR/commented-digest.yaml"
 write_config "$commented_digest_config" "$(
   cat <<EOF
   - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.12
+    rev: ${REV}  # frozen: v1.7.12
     hooks:
       - id: actionlint-docker
         entry: docker.io/rhysd/actionlint:1.7.12@sha256:${DIGEST} # v1.7.12
 EOF
 )"
 assert_case "digest直後のコメント許容" "$commented_digest_config" 0 "✅ actionlint のバージョン固定は整合しています (v1.7.12)"
+
+echo ""
+echo "── 7. rev の frozen コメント欠落 ──"
+no_frozen_config="$WORKDIR/no-frozen.yaml"
+write_config "$no_frozen_config" "$(
+  cat <<EOF
+  - repo: https://github.com/rhysd/actionlint
+    rev: ${REV}
+    hooks:
+      - id: actionlint-docker
+        entry: docker.io/rhysd/actionlint:1.7.12@sha256:${DIGEST}
+EOF
+)"
+assert_case "frozenコメント欠落" "$no_frozen_config" 1 "rhysd/actionlint の rev を読み取れませんでした"
 
 echo ""
 if [ "$exit_code" -eq 0 ]; then
