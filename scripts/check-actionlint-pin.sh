@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # .pre-commit-config.yaml の rhysd/actionlint フックについて、
-# rev（フック定義のタグ）と entry の Docker イメージタグが
+# rev（フック定義のタグを示す `# frozen:` コメント）と entry の Docker イメージタグが
 # 同じバージョンを指しているかを検証する。
 #
 # 背景:
@@ -17,6 +17,10 @@
 #   タグだけ新版へ書き換えて digest を据え置くと本チェックは通過するが、docker は
 #   タグより digest を優先するため旧イメージが実行される。digest は必ず
 #   docker buildx imagetools inspect で取得した値へ差し替えること。
+#
+#   rev 側で読むのは `# frozen:` コメントのタグだけで、pre-commit が実際に取得する
+#   コミット SHA がそのタグを指しているかは検証しない（verify-actionlint-digest.sh が
+#   照合するのも entry の digest だけ）。rev の SHA とコメントは必ず対で更新すること。
 #
 #   副次的な効果として、本チェックが落ちること自体が Issue #601
 #   （actionlint が self-repository syntax `$/` に対応したら
